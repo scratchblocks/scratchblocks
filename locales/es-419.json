@@ -275,7 +275,10 @@
     "e ^",
     "10 ^"
   ],
-  "aliases": {},
+  "aliases": {
+    "girar izquierda %1 grados": "MOTION_TURNLEFT",
+    "girar derecha %1 grados": "MOTION_TURNRIGHT"
+  },
   "name": "Español Latinoamericano",
   "percentTranslated": 100
 }

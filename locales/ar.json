@@ -275,7 +275,10 @@
     "هـ^",
     "10^"
   ],
-  "aliases": {},
+  "aliases": {
+    "استدر اليسار %1 درجة": "MOTION_TURNLEFT",
+    "استدر اليمين %1 درجة": "MOTION_TURNRIGHT"
+  },
   "name": "العربية",
   "percentTranslated": 100
 }
