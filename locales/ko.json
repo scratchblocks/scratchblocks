@@ -275,7 +275,10 @@
     "e ^",
     "10 ^"
   ],
-  "aliases": {},
+  "aliases": {
+    "왼쪽 방향으로 %1 도 돌기": "MOTION_TURNLEFT",
+    "오른쪽 방향으로 %1 도 돌기": "MOTION_TURNRIGHT"
+  },
   "name": "한국어",
   "percentTranslated": 100
 }
