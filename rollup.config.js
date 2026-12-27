@@ -4,7 +4,6 @@ import pkg from "./package.json" with { type: "json" }
 import serve from "rollup-plugin-serve"
 import license from "rollup-plugin-license"
 import terser from "@rollup/plugin-terser"
-import { dropdownsFor } from "./locales-src/dropdowns.js"
 import csso from "./locales-src/rollup-optimized-css-text.js"
 
 let { buildTarget } = process.env
@@ -32,17 +31,6 @@ Copyright 2013–<%= moment().format('YYYY') %>, <%= pkg.author %>
 
 const commonPreBabelOperations = isLocale => [
   isLocale ? undefined : csso({ minify: env.prod }),
-  isLocale && {
-    name: "dropdown-translations",
-    transform(source, id) {
-      const match = /\/locales\/([\w-]+)\.json$/.exec(id)
-      if (match) {
-        const locale = JSON.parse(source)
-        locale.dropdowns = dropdownsFor(match[1])
-        return JSON.stringify(locale)
-      }
-    },
-  },
   isLocale ? json() : undefined,
 ]
 
