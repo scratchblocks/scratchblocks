@@ -189,6 +189,78 @@ describe("escaping and stringifying", () => {
     const expected = String.raw`say [[)v]`
     expect(parseBlock(input).stringify()).toBe(expected)
   })
+
+  test("#517: hex color (round)", () => {
+    const code = String.raw`say (\#000)`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("#517: hex color (bracket)", () => {
+    const code = String.raw`say [\#000]`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("#576: colon escaping", () => {
+    const code = String.raw`test :\: test`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("#576: colon escaping 2", () => {
+    const code = String.raw`test :\:\: test`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("#576: backslash shoud not be escaped outside string input", () => {
+    const code = String.raw`test \\ test`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("parentheses in number-dropdown", () => {
+    const code = String.raw`say (\(\) v)`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("brackets in number-dropdown", () => {
+    const code = String.raw`say (\[] v)`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("boolean in number-dropdown", () => {
+    const code = String.raw`say (\<> v)`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("parentheses in dropdown", () => {
+    const code = String.raw`say [() v]`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("brackets in dropdown", () => {
+    const code = String.raw`say [[\] v]`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("#602: diff escaping (+)", () => {
+    const code = String.raw`\+ test`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("#602: diff escaping (-)", () => {
+    const code = String.raw`\- test`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+
+  test("#602: do not escape diffs in the middle", () => {
+    const code = String.raw`a + b - c`
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
+})
+
+describe("overrides", () => {
+  test("#570: stringifying with shape override", () => {
+    const code = "forever :: stack"
+    expect(parseBlock(code).stringify()).toEqual(code)
+  })
 })
 
 describe("color literals", () => {
@@ -557,22 +629,63 @@ describe("disambiguation", () => {
         id: "microbit.isButtonPressed",
       },
     ],
+    [
+      {
+        en: "go to [nose v]",
+        de: "gehe zu [Nase v]",
+        ja: "[鼻 v] へ行く",
+      },
+      {
+        shape: "stack",
+        id: "faceSensing.goToPart",
+      },
+    ],
+    [
+      {
+        en: "go to [mouse-pointer v]",
+        de: "gehe zu [Mauszeiger v]",
+        ja: "[マウスのポインタ― v] へ行く",
+      },
+      {
+        shape: "stack",
+        id: "MOTION_GOTO",
+        testName: "MOTION_GOTO (mouse-pointer)",
+      },
+    ],
+    [
+      {
+        en: "go to [Sprite v]",
+        de: "gehe zu [Figur v]",
+        ja: "[スプライト v] へ行く",
+      },
+      {
+        shape: "stack",
+        id: "MOTION_GOTO",
+        testName: "MOTION_GOTO (sprite)",
+      },
+    ],
   ])
 
   simpleRemapping.forEach((result, messages) => {
-    test(result.id, () => {
+    const id = result.testName ? result.testName : result.id
+    delete result.testName
+    test(id, () => {
       expect(parseBlock(messages.en).info).toMatchObject(result)
     })
-    test(result.id + ": de", () => {
-      expect(parseBlock(messages.de, optionsFor("de")).info).toMatchObject(
-        result,
-      )
-    })
-    test(result.id + ": ja", () => {
-      expect(parseBlock(messages.ja, optionsFor("ja")).info).toMatchObject(
-        result,
-      )
-    })
+    if (messages.de) {
+      test(id + ": de", () => {
+        expect(parseBlock(messages.de, optionsFor("de")).info).toMatchObject(
+          result,
+        )
+      })
+    }
+    if (messages.ja) {
+      test(id + ": ja", () => {
+        expect(parseBlock(messages.ja, optionsFor("ja")).info).toMatchObject(
+          result,
+        )
+      })
+    }
   })
 })
 
@@ -611,6 +724,37 @@ describe("c blocks", () => {
   test("standalone else", () => {
     expect(parseBlock("else").info.shape).toBe("stack")
     expect(parseBlock("end").info.shape).toBe("stack")
+  })
+
+  test("#567: comments", () => {
+    const script = "if <> then // comment\nend"
+    expect(parseScript(script).stringify()).toEqual(script)
+  })
+
+  test("#567: comments cannot be attached to end", () => {
+    const script = "if <> then\nend // comment"
+    expect(parseScript(script).stringify()).toEqual("if <> then\nend")
+  })
+
+  test("#567: comments cannot be attached to else; #582 no indent for empty if-else", () => {
+    const script = "if <> then\nelse //comment\nend"
+    expect(parseScript(script).stringify()).toEqual("if <> then\nelse\nend")
+  })
+  test("#582: if indenting", () => {
+    const script = "if <> then\nstamp\nend"
+    expect(parseScript(script).stringify()).toEqual("if <> then\n  stamp\nend")
+  })
+  test("#582: repeat until indenting", () => {
+    const script = "repeat until <>\nstamp\nend"
+    expect(parseScript(script).stringify()).toEqual(
+      "repeat until <>\n  stamp\nend",
+    )
+  })
+  test("#582: if else indenting", () => {
+    const script = "if <> then\nstamp\nelse\nclear\nend"
+    expect(parseScript(script).stringify()).toEqual(
+      "if <> then\n  stamp\nelse\n  clear\nend",
+    )
   })
 })
 
@@ -727,7 +871,7 @@ describe("translate", () => {
     const b = parseBlock("forever\nmove (10) steps\nend")
     b.translate(allLanguages.de)
     expect(b.stringify()).toEqual(
-      "wiederhole fortlaufend \n  gehe (10) er Schritt\nEnde",
+      "wiederhole fortlaufend\n  gehe (10) er Schritt\nEnde",
     )
   })
 
@@ -735,7 +879,7 @@ describe("translate", () => {
     const b = parseBlock("if <> then\n  stamp\nelse\n  clear\nend")
     b.translate(allLanguages.de)
     expect(b.stringify()).toEqual(
-      "falls <> , dann \n  hinterlasse Abdruck\nsonst \n  lösche alles\nEnde",
+      "falls <> , dann\n  hinterlasse Abdruck\nsonst\n  lösche alles\nEnde",
     )
   })
 
@@ -766,7 +910,30 @@ describe("translate", () => {
     expect(b.stringify()).toEqual("[all v]")
   })
 
-  // TODO translate end
+  test("#549: comments are translated no-op", () => {
+    const c = "// hello"
+    const s = parseScript(c)
+    s.translate(allLanguages.ja)
+    expect(s.stringify()).toEqual(c)
+  })
+
+  test("custom blocks (see also #552, #566)", () => {
+    const doc = parse(
+      "Definiere (答え) と言う\nsage (答え)\n\n(answer) と言う\n",
+      optionsFor("de"),
+    )
+    doc.scripts.forEach(s => s.translate(allLanguages.ja))
+    expect(doc.scripts[0].stringify()).toEqual(
+      "定義 (答え :: custom-arg) と言う\n(答え :: custom-arg) と言う",
+    )
+    expect(doc.scripts[1].stringify()).toEqual("(答え) と言う :: custom")
+  })
+
+  test("#550: translation of end", () => {
+    const s = parseScript("forever\nend")
+    s.translate(allLanguages.de)
+    expect(s.stringify()).toEqual("wiederhole fortlaufend\nEnde")
+  })
 })
 
 describe("define hats", () => {
@@ -796,6 +963,13 @@ describe("define hats", () => {
     expect(
       parseBlock("Definiere foo (bar) quxx", optionsFor("de")).info,
     ).toMatchObject(defineHat)
+  })
+
+  test("#551: specifying custom-arg should not break recognition", () => {
+    const b = parseBlock("define foo (bar :: custom-arg) quxx")
+    b.translate(allLanguages.de)
+    // TODO omit custom-arg here
+    expect(b.stringify()).toEqual("Definiere foo (bar :: custom-arg) quxx")
   })
 
   test("matches define keyword last", () => {
@@ -830,6 +1004,11 @@ describe("define hats", () => {
       parseBlock("foo (bar) quxx ni belgilash", optionsFor("uz")).info,
     ).toMatchObject(defineHat)
   })
+
+  test("cat define blocks get properly stringified", () => {
+    const code = "define test :: cat"
+    expect(parseBlock(code).stringify()).toBe(code)
+  })
 })
 
 describe("misc regression test", () => {
@@ -838,4 +1017,45 @@ describe("misc regression test", () => {
   })
 })
 
+describe("diff", () => {
+  test("#588: diff is at the beginning, first-level diff", () => {
+    const code = "- show\n  forever\n+   show\n    hide\n  end"
+    expect(parseScript(code).stringify()).toEqual(code)
+  })
+
+  test("#588: diff is at the beginning, no first-level diff", () => {
+    const code = "  show\n  forever\n+   show\n    hide\n  end"
+    expect(parseScript(code).stringify()).toEqual(code)
+  })
+
+  test("#602: stringify does not duplicate diff", () => {
+    const code = "+ forever\n+   show\n+ end"
+    expect(parseScript(code).stringify()).toEqual(code)
+  })
+
+  test("#602: negation diff gets stringified", () => {
+    const code = "- clear"
+    expect(parseScript(code).stringify()).toEqual(code)
+  })
+
+  test("#602: negation override gets stringified", () => {
+    const code = "clear :: -\nsay (answer :: -)"
+    expect(parseScript(code).stringify()).toEqual(code)
+  })
+})
+
 // TODO test { } handling
+
+describe("matrix inputs", () => {
+  test.each([
+    ["显示 ({10,01} v)", "显示 ({10,\n       01} v)"],
+    [
+      "repeat (2)\n  display ({10,01} v)\nend",
+      "repeat (2)\n  display ({10,\n            01} v)\nend",
+    ],
+    ["+ display ({10,01} v)", "+ display ({10,\n+           01} v)"],
+  ])("preserves rows and alignment for %s", (source, expected) => {
+    expect(parse(source).stringify()).toBe(expected)
+    expect(parse(expected).stringify()).toBe(expected)
+  })
+})

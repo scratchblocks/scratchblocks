@@ -380,6 +380,7 @@ class BlockView {
       hat: SVG.hatRect,
       cat: SVG.hatRect,
       "define-hat": SVG.procHatRect,
+      "define-cat": SVG.procHatRect,
       ring: SVG.roundedRect,
     }
   }
@@ -450,6 +451,7 @@ class BlockView {
       hat: [15, 6, 2],
       cat: [15, 6, 2],
       "define-hat": [21, 8, 9],
+      "define-cat": [21, 8, 9],
       reporter: [3, 4, 1],
       boolean: [3, 4, 2],
       cap: [6, 6, 2],
@@ -461,7 +463,8 @@ class BlockView {
   }
 
   draw() {
-    const isDefine = this.info.shape === "define-hat"
+    const isDefine =
+      this.info.shape === "define-hat" || this.info.shape === "define-cat"
     let children = this.children
 
     const padding = BlockView.padding[this.info.shape] || BlockView.padding.null
@@ -737,7 +740,7 @@ class ScriptView {
       children.push(SVG.move(x, y, child))
       this.width = Math.max(this.width, block.width)
 
-      const diff = block.diff
+      const diff = block.diff || block.info?.diff
       if (diff === "-") {
         const dw = block.width
         const dh = block.firstLine.height || block.height

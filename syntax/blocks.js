@@ -21,6 +21,11 @@ const overrideCategories = [
   ...Object.keys(aliasExtensions),
 ]
 
+export const aliasCategories = Object.assign(Object.create(null), {
+  gray: "grey",
+  other: "grey",
+})
+
 const overrideShapes = [
   "hat",
   "cap",
@@ -238,7 +243,16 @@ export const english = {
   name: "English",
 
   // Valid arguments to "go to" face sensing dropdown, for resolving ambiguous situations
-  faceParts: ["nose", "mouth", "left eye", "right eye", "between eyes", "left ear", "right ear", "top of head"],
+  faceParts: [
+    "nose",
+    "mouth",
+    "left eye",
+    "right eye",
+    "between eyes",
+    "left ear",
+    "right ear",
+    "top of head",
+  ],
 
   // Valid arguments to "sound effect" dropdown, for resolving ambiguous situations
   soundEffects: ["pitch", "pan left/right"],
@@ -351,7 +365,7 @@ disambig("pen.setColor", "pen.setHue", (children, _lang) => {
   return (last.isInput && last.isColor) || last.isBlock
 })
 
-disambig("facesensing.goToPart", "MOTION_GOTO", (children, lang) => {
+disambig("faceSensing.goToPart", "MOTION_GOTO", (children, lang) => {
   // Face sensing if face part, otherwise default to motion block
   for (const child of children) {
     if (child.shape === "dropdown") {
@@ -458,9 +472,18 @@ export function applyOverrides(info, overrides) {
       info.color = name
       info.category = ""
       info.categoryIsDefault = false
+    } else if (
+      aliasCategories[name] &&
+      overrideCategories.includes(aliasCategories[name])
+    ) {
+      info.category = aliasCategories[name]
+      info.categoryIsDefault = false
     } else if (overrideCategories.includes(name)) {
       info.category = name
       info.categoryIsDefault = false
+    } else if (name === "cat" && info.shape === "define-hat") {
+      info.shape = "define-cat"
+      info.shapeIsDefault = false
     } else if (overrideShapes.includes(name)) {
       info.shape = name
       info.shapeIsDefault = false

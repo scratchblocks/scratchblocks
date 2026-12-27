@@ -111,7 +111,7 @@ export class IconView {
       musicBlock: { width: 40, height: 40 },
       penBlock: { width: 40, height: 40 },
       videoBlock: { width: 40, height: 40, dy: 10 },
-      facesensingBlock: { width: 40, height: 40, dy: 3.9932885906 }, // 40 - 21.46 * (40 / 23.84), expcept this is still slightly off?
+      faceSensingBlock: { width: 40, height: 40, dy: 3.9932885906 }, // 40 - 21.46 * (40 / 23.84), expcept this is still slightly off?
       ttsBlock: { width: 40, height: 40 },
       translateBlock: { width: 40, height: 40 },
       wedoBlock: { width: 40, height: 40 },
@@ -441,6 +441,7 @@ class BlockView {
       hat: SVG.hatRect,
       cat: SVG.catHat,
       "define-hat": SVG.procHatRect,
+      "define-cat": SVG.procCatRect,
       ring: SVG.pillRect,
     }
   }
@@ -480,11 +481,13 @@ class BlockView {
   }
 
   static get padding() {
+    // top, bottom, comment Y offset
     return {
-      hat: [24, 8],
-      cat: [24, 8],
-      "define-hat": [20, 16],
-      null: [4, 4],
+      hat: [24, 8, 17],
+      cat: [24, 8, 49], // add 16*2 (see L435)
+      "define-hat": [20, 16, 0],
+      "define-cat": [20, 16, 0],
+      null: [4, 4, 0],
     }
   }
 
@@ -530,7 +533,8 @@ class BlockView {
   }
 
   draw(iconStyle) {
-    const isDefine = this.info.shape === "define-hat"
+    const isDefine =
+      this.info.shape === "define-hat" || this.info.shape === "define-cat"
     let children = this.children
     const isCommand = this.isCommand
 
@@ -724,7 +728,15 @@ class BlockView {
       })
     }
 
-    return SVG.group(objects)
+    const group = SVG.group(objects)
+
+    if (this.info.shape === "define-cat") {
+      // TODO properly handle this case
+      this.height += 16
+      return SVG.group([SVG.move(0, 16, group)]) // Wrap in group to ensure transform is not overridden
+    }
+
+    return group
   }
 }
 
@@ -846,7 +858,7 @@ class ScriptView {
       children.push(SVG.move(x, y, child))
       this.width = Math.max(this.width, block.width)
 
-      const diff = block.diff
+      const diff = block.diff || block.info?.diff
       if (diff === "-") {
         const dw = block.width
         const dh = block.firstLine.height || block.height
@@ -860,7 +872,10 @@ class ScriptView {
       if (comment) {
         const line = block.firstLine
         const cx = block.innerWidth + 2 + CommentView.lineLength
-        const cy = y - block.height + line.height / 2
+        const padding =
+          BlockView.padding[block.info.shape] || BlockView.padding.null
+        const cy =
+          y - block.height + (line.height - padding[2]) / 2 + padding[2] // ensure hat block comments are attached to middle of solid part
         const el = comment.draw(iconStyle)
         children.push(SVG.move(cx, cy - comment.height / 2, el))
         this.width = Math.max(this.width, cx + comment.width)
