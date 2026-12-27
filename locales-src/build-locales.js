@@ -2,12 +2,8 @@ import { readFile, writeFile } from "fs/promises"
 import path from "path"
 
 import scratchCommands from "../syntax/commands.js"
+import { dropdownsFor } from "./dropdowns.js"
 import extraAliases from "./extra_aliases.js"
-import {
-  getDropdowns,
-  getMakeyMakeySequenceDropdowns,
-  getLanguageDropdowns,
-} from "../syntax/dropdowns.js"
 
 import scratch_l10n from "scratch-l10n"
 // We can't `import {default}` since it's a reserved word.
@@ -40,10 +36,6 @@ const rawLocales = async () => {
   }
   return result
 }
-
-const languageNames = await readJSONFile(
-  "node_modules/scratch-translate-extension-languages/languages.json",
-)
 
 const faceParts = [
   "faceSensing.nose",
@@ -177,7 +169,7 @@ const buildLocale = (code, rawLocale) => {
 
   const locale = {
     commands: {},
-    dropdowns: {},
+    dropdowns: dropdownsFor(code),
     ignorelt: [],
     faceParts: listFor(faceParts),
     soundEffects: listFor(soundEffects),
@@ -198,19 +190,6 @@ const buildLocale = (code, rawLocale) => {
     aliases: aliases,
 
     name: localeNames[code].name,
-  }
-
-  getDropdowns().forEach(info => {
-    const translated = translateKey(rawLocale, info.id) || info.value
-    locale.dropdowns[info.id] = {
-      value: translated,
-      parents: info.parents || [],
-    }
-  })
-  locale.dropdowns = {
-    ...locale.dropdowns,
-    ...getMakeyMakeySequenceDropdowns(locale.dropdowns),
-    ...getLanguageDropdowns(code, languageNames, localeNames),
   }
 
   for (const command of scratchCommands) {
