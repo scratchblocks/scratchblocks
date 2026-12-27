@@ -95,12 +95,12 @@
     "DATA_REPLACEITEMOFLIST": "استبدل %3 بالعنصر %1 من %2",
     "DATA_SHOWLIST": "أظهر اللائحة %1",
     "DATA_HIDELIST": "أخفِ اللائحة %1",
-    "SENSING_OF_XPOSITION": "الموضع س",
-    "SENSING_OF_YPOSITION": "الموضع ص",
-    "SENSING_OF_DIRECTION": "الاتجاه",
+    "MOTION_XPOSITION": "الموضع س",
+    "MOTION_YPOSITION": "الموضع ص",
+    "MOTION_DIRECTION": "الاتجاه",
     "SENSING_OF_COSTUMENUMBER": "رقم المظهر",
     "LOOKS_COSTUMENUMBERNAME": "%1 المظهر",
-    "SENSING_OF_SIZE": "الحجم",
+    "LOOKS_SIZE": "الحجم",
     "SENSING_OF_BACKDROPNAME": "اسم الخلفية",
     "LOOKS_BACKDROPNUMBERNAME": "%1 الخلفية",
     "SENSING_OF_BACKDROPNUMBER": "رقم الخلفية",
@@ -122,6 +122,7 @@
     "SENSING_OF": "%1 الخاص بـ %2",
     "SENSING_CURRENT": "%1 الآن",
     "SENSING_DAYSSINCE2000": "الأيام منذ عام 2000",
+    "SENSING_ONLINE": "هل هو متصل بالإنترنت؟",
     "SENSING_USERNAME": "اسم المستخدم",
     "OPERATORS_ADD": "%1 + %2",
     "OPERATORS_SUBTRACT": "%1 - %2",
@@ -148,6 +149,15 @@
     "CONTROL_ELSE": "وإلا",
     "SENSING_USERID": "رقم المستخدم",
     "SENSING_LOUD": "الصوت مرتفع؟",
+    "faceSensing.goToPart": "اذهب إلى %1",
+    "faceSensing.pointInFaceTiltDirection": "وجه في اتجاه إمالة الوجه",
+    "faceSensing.setSizeToFaceSize": "اجعل الحجم بحجم الوجه",
+    "faceSensing.whenTilted": "عندما يميل الوجه %1",
+    "faceSensing.whenSpriteTouchesPart": "عندما يلمس الكائن %1",
+    "faceSensing.whenFaceDetected": "عند اكتشاف وجه",
+    "faceSensing.faceDetected": "هل تم اكتشاف وجه؟",
+    "faceSensing.faceTilt": "ميلان الوجه",
+    "faceSensing.faceSize": "حجم الوجه",
     "text2speech.speakAndWaitBlock": "تكلم %1",
     "text2speech.setVoiceBlock": "اجعل الصوت %1",
     "text2speech.setLanguageBlock": "اجعل اللغة هي %1",
@@ -212,6 +222,16 @@
   },
   "dropdowns": {},
   "ignorelt": [],
+  "faceParts": [
+    "الأنف",
+    "فم",
+    "العين اليسرى",
+    "العين اليمنى",
+    "بين العينين",
+    "الأذن اليسرى",
+    "الأذن اليمنى",
+    "أعلى الرأس"
+  ],
   "soundEffects": [
     "طبقة الصوت",
     "توزيع الصوت يسار/يمين"
@@ -255,7 +275,10 @@
     "هـ^",
     "10^"
   ],
-  "aliases": {},
+  "aliases": {
+    "استدر اليسار %1 درجة": "MOTION_TURNLEFT",
+    "استدر اليمين %1 درجة": "MOTION_TURNRIGHT"
+  },
   "name": "العربية",
   "percentTranslated": 100
 }

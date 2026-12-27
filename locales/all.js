@@ -35,9 +35,11 @@ import hr from "./hr.json"
 import ht from "./ht.json"
 import hu from "./hu.json"
 import hy from "./hy.json"
+import hyw from "./hyw.json"
 import id from "./id.json"
 import is from "./is.json"
 import it from "./it.json"
+import iu from "./iu.json"
 import ja from "./ja.json"
 import ja_Hira from "./ja-Hira.json"
 import ka from "./ka.json"
@@ -116,9 +118,11 @@ export default {
   ht,
   hu,
   hy,
+  hyw,
   id,
   is,
   it,
+  iu,
   ja,
   ja_Hira,
   ka,

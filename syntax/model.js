@@ -13,6 +13,23 @@ function indent(text) {
     .join("\n")
 }
 
+const DIFF_MARK = "\uFFFCDIFF"
+
+function prettyPrintDiff(text) {
+  if (!text.includes(DIFF_MARK)) {
+    return text
+  }
+  return text
+    .split("\n")
+    .map(line => {
+      if (line.includes(DIFF_MARK)) {
+        return line.replace(new RegExp(`( *)${DIFF_MARK}([-+])`, "g"), `$2$1`)
+      }
+      return `  ${line}`
+    })
+    .join("\n")
+}
+
 import {
   parseSpec,
   inputPat,
@@ -20,6 +37,7 @@ import {
   iconPat,
   rtlLanguages,
   unicodeIcons,
+  hexColorPat,
 } from "./blocks.js"
 
 export class Label {
@@ -36,10 +54,16 @@ export class Label {
   }
 
   stringify() {
+    return this._stringify()
+  }
+
+  _stringify() {
     if (this.value === "<" || this.value === ">") {
       return this.value
     }
-    return this.value.replace(/([<>[\](){}])/g, "\\$1")
+    return this.value
+      .replace(/([<>[\](){}\\])/g, "\\$1")
+      .replace(/:{2,}/g, m => ":" + "\\:".repeat(m.length - 1))
   }
 }
 
@@ -68,6 +92,10 @@ export class Icon {
   }
 
   stringify() {
+    return this._stringify()
+  }
+
+  _stringify() {
     return unicodeIcons[`@${this.name}`] || ""
   }
 }
@@ -104,17 +132,27 @@ export class Input {
   }
 
   stringify() {
+    return this._stringify()
+  }
+
+  _stringify() {
     if (this.isColor) {
       assert(this.value[0] === "#")
       return `[${this.value}]`
     }
     // Order sensitive; see #439
-    let text = (this.value ? String(this.value) : "")
-      .replace(/([\]\\])/g, "\\$1")
-      .replace(this.isRound ? /([<>])/g : /$^/, "\\$1")
-      .replace(/ v$/, " \\v")
+    let text = this.value ? String(this.value) : ""
+    if (this.isSquare) {
+      text = text.replace(/([\]\\])/g, "\\$1")
+    }
+    if (this.isRound) {
+      text = text.replace(/([()[<])/g, "\\$1")
+    }
+    text = text.replace(/ v$/, " \\v")
     if (this.hasArrow) {
       text += " v"
+    } else if (hexColorPat.test(text)) {
+      text = "\\" + text // Escape hex colors
     }
     return this.isRound
       ? `(${text})`
@@ -130,7 +168,7 @@ export class Input {
   translate(lang) {
     if (this.hasArrow) {
       if (this.menu) {
-        this.value = lang.dropdowns[this.menu].value
+        this.value = lang.dropdowns[this.menu]?.value ?? this.value
       }
       this.label = new Label(this.value, `literal-${this.shape}`)
     }
@@ -146,13 +184,18 @@ export class Block {
     this.diff = null
 
     const shape = this.info.shape
-    this.isHat = shape === "hat" || shape === "cat" || shape === "define-hat"
+    this.isHat =
+      shape === "hat" ||
+      shape === "cat" ||
+      shape === "define-hat" ||
+      shape === "define-cat"
     this.hasPuzzle =
       shape === "stack" ||
       shape === "hat" ||
       shape === "cat" ||
       shape === "c-block" ||
-      shape === "define-hat"
+      shape === "define-hat" ||
+      shape === "define-cat"
     this.isFinal = /cap/.test(shape)
     this.isCommand = shape === "stack" || shape === "cap" || /block/.test(shape)
     this.isOutline = shape === "outline"
@@ -169,23 +212,34 @@ export class Block {
   }
 
   stringify(extras) {
+    return prettyPrintDiff(this._stringify(extras))
+  }
+
+  _stringify(extras) {
     let firstInput = null
     let checkAlias = false
     let text = this.children
-      .map(child => {
+      .map((child, i, arr) => {
         if (child.isIcon) {
           checkAlias = true
         }
         if (!firstInput && !(child.isLabel || child.isIcon)) {
           firstInput = child
         }
-        return child.isScript
-          ? `\n${indent(child.stringify())}\n`
-          : child.stringify().trim() + " "
+        if (child.isScript) {
+          return child.isEmpty ? "\n" : `\n${indent(child._stringify())}\n`
+        }
+        let next = arr[i + 1]
+        next = next && next.name === "loopArrow" ? arr[i + 2] : next
+        const needsSpace = !(next && next.isScript)
+        return child._stringify().trim() + (needsSpace ? " " : "")
       })
       .join("")
       .trim()
-      .replace(/ +\n/g, "\n")
+
+    if (this.info.shape === "reporter" && hexColorPat.test(text)) {
+      return `(\\${text})`
+    }
 
     const lang = this.info.language
     if (checkAlias && lang && this.info.selector) {
@@ -194,13 +248,13 @@ export class Block {
         let alias = aliases[0]
         // TODO make translate() not in-place, and use that
         if (inputPat.test(alias) && firstInput) {
-          alias = alias.replace(inputPat, firstInput.stringify())
+          alias = alias.replace(inputPat, firstInput._stringify())
         }
         return alias
       }
     }
 
-    let overrides = extras || ""
+    let overrides = extras || this.info.diff || ""
     if (
       this.info.categoryIsDefault === false ||
       (this.info.category === "custom-arg" &&
@@ -220,22 +274,32 @@ export class Block {
       if (overrides) {
         overrides += " "
       }
-      overrides += this.info.shape
+      overrides += this.info.shape === "define-cat" ? "cat" : this.info.shape
     }
     if (overrides) {
       text += ` :: ${overrides}`
     }
+    if (
+      (text.startsWith("+") || text.startsWith("-")) &&
+      this.info.shape !== "reporter" &&
+      this.info.shape !== "boolean"
+    ) {
+      text = `\\${text}`
+    }
+    const diff_text =
+      this.diff && !this.info.diff ? `${DIFF_MARK}${this.diff} ` : ""
     return this.hasScript
-      ? text +
+      ? diff_text +
+          text +
           "\n" +
           (Object.keys(lang.aliases).find(
             key => lang.aliases[key] === "scratchblocks:end",
           ) || "end")
       : this.info.shape === "reporter"
-        ? `(${text})`
+        ? `${diff_text}(${text})`
         : this.info.shape === "boolean"
-          ? `<${text}>`
-          : text
+          ? `${diff_text}<${text}>`
+          : diff_text + text
   }
 
   translate(lang, isShallow) {
@@ -267,6 +331,13 @@ export class Block {
           child.translate(lang)
         }
       })
+      return
+    }
+
+    if (
+      this.info.category === "custom-arg" ||
+      this.info.category === "custom"
+    ) {
       return
     }
 
@@ -339,6 +410,10 @@ export class Comment {
   }
 
   stringify() {
+    return this._stringify()
+  }
+
+  _stringify() {
     return `// ${this.label.value.trim()}`
   }
 }
@@ -359,11 +434,17 @@ export class Glow {
   }
 
   stringify() {
+    return prettyPrintDiff(this._stringify())
+  }
+
+  _stringify() {
     if (this.child.isBlock) {
-      return this.child.stringify("+")
+      return this.child._stringify("+")
     }
-    const lines = this.child.stringify().split("\n")
-    return lines.map(line => `+ ${line}`).join("\n")
+    const lines = this.child._stringify().split("\n")
+    return lines
+      .map(line => (line.includes(DIFF_MARK) ? line : `${DIFF_MARK}+ ${line}`))
+      .join("\n")
   }
 
   translate(lang) {
@@ -382,16 +463,20 @@ export class Script {
   }
 
   stringify() {
+    return prettyPrintDiff(this._stringify())
+  }
+
+  _stringify() {
     return this.blocks
       .map(block => {
-        let line = block.stringify()
+        let line = block._stringify()
         if (block.comment) {
           // If this block contains a script (multi-line), insert the
           // comment on the first line (the opening line) instead of
           // appending it after the whole multi-line block (which would
           // place it after the trailing "end").
           if (block.isBlock && block.hasScript) {
-            const commentText = ` ${block.comment.stringify()}`
+            const commentText = ` ${block.comment._stringify()}`
             const nl = line.indexOf("\n")
             if (nl !== -1) {
               line = line.slice(0, nl) + commentText + line.slice(nl)
@@ -399,7 +484,7 @@ export class Script {
               line += commentText
             }
           } else {
-            line += ` ${block.comment.stringify()}`
+            line += ` ${block.comment._stringify()}`
           }
         }
         return line

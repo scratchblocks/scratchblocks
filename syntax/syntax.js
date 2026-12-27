@@ -26,6 +26,7 @@ import {
   rtlLanguages,
   iconPat,
   blockName,
+  aliasCategories,
 } from "./blocks.js"
 
 function paintBlock(info, children, languages) {
@@ -60,11 +61,17 @@ function paintBlock(info, children, languages) {
       info.isRTL = rtlLanguages.includes(lang.code)
 
       if (
-      type.shape === "ring" ? info.shape === "reporter" : info.shape === "stack"
+        type.shape === "ring"
+          ? info.shape === "reporter"
+          : info.shape === "stack"
       ) {
         info.shape = type.shape
       }
-      info.category = type.category
+      if (aliasCategories[type.category]) {
+        info.category = aliasCategories[type.category]
+      } else {
+        info.category = type.category
+      }
       info.categoryIsDefault = true
       // store selector, used for translation among other things
       if (type.selector) {
@@ -117,7 +124,9 @@ function paintBlock(info, children, languages) {
               (child.shape === "string" || child.shape === "number")
             ) {
               // Convert string inputs to string arguments, number inputs to number arguments.
-            const labels = child.value.split(/ +/g).map(word => new Label(word))
+              const labels = child.value
+                .split(/ +/g)
+                .map(word => new Label(word))
               child = paintBlock(
                 {
                   shape: "reporter",
@@ -347,6 +356,7 @@ function parseLines(code, languages) {
     next() // '['
     let s = ""
     let escapeV = false
+    const escaped = tok === "\\"
     while (tok && tok !== "]" && tok !== "\n") {
       if (tok === "\\") {
         next()
@@ -365,7 +375,7 @@ function parseLines(code, languages) {
     if (tok === "]") {
       next()
     }
-    if (hexColorPat.test(s)) {
+    if (!escaped && hexColorPat.test(s)) {
       return new Input("color", s)
     }
     return !escapeV && / v$/.test(s)
@@ -400,6 +410,8 @@ function parseLines(code, languages) {
   function pReporter() {
     next() // '('
 
+    const escaped = tok === "\\"
+
     // empty number-dropdown
     if (tok === " ") {
       next()
@@ -426,7 +438,7 @@ function parseLines(code, languages) {
       if (/^[0-9e.-]*$/.test(value)) {
         return new Input("number", value)
       }
-      if (hexColorPat.test(value)) {
+      if (!escaped && hexColorPat.test(value)) {
         return new Input("color", value)
       }
     }
@@ -750,7 +762,10 @@ function recogniseStuff(scripts) {
       }
 
       // custom blocks
-      if (block.info.shape === "define-hat") {
+      if (
+        block.info.shape === "define-hat" ||
+        block.info.shape === "define-cat"
+      ) {
         // There should be exactly one `outline` child, added in paintBlock.
         const outline = block.children.find(child => child.isOutline)
         if (!outline) {
@@ -761,7 +776,7 @@ function recogniseStuff(scripts) {
         const parts = []
         for (const child of outline.children) {
           if (child.isLabel) {
-            parts.push(child.value)
+            parts.push(child.value.replace(/%/g, "")) // see #581 - % is a special char, as seen below, and should be removed
           } else if (child.isBlock) {
             if (!child.info.argument) {
               return

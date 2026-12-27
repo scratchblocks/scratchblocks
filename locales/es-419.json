@@ -95,12 +95,12 @@
     "DATA_REPLACEITEMOFLIST": "reemplazar elemento %1 de %2 con %3",
     "DATA_SHOWLIST": "mostrar lista %1",
     "DATA_HIDELIST": "esconder lista %1",
-    "SENSING_OF_XPOSITION": "posición en x",
-    "SENSING_OF_YPOSITION": "posición en y",
-    "SENSING_OF_DIRECTION": "dirección",
+    "MOTION_XPOSITION": "posición en x",
+    "MOTION_YPOSITION": "posición en y",
+    "MOTION_DIRECTION": "dirección",
     "SENSING_OF_COSTUMENUMBER": "# de disfraz",
     "LOOKS_COSTUMENUMBERNAME": "disfraz %1",
-    "SENSING_OF_SIZE": "tamaño",
+    "LOOKS_SIZE": "tamaño",
     "SENSING_OF_BACKDROPNAME": "nombre de fondo",
     "LOOKS_BACKDROPNUMBERNAME": "fondo %1",
     "SENSING_OF_BACKDROPNUMBER": "# de fondo",
@@ -122,6 +122,7 @@
     "SENSING_OF": "%1 de %2",
     "SENSING_CURRENT": "%1 actual",
     "SENSING_DAYSSINCE2000": "días desde el 2000",
+    "SENSING_ONLINE": "¿está en línea?",
     "SENSING_USERNAME": "nombre de usuario",
     "OPERATORS_ADD": "%1 + %2",
     "OPERATORS_SUBTRACT": "%1 - %2",
@@ -148,6 +149,15 @@
     "CONTROL_ELSE": "si no",
     "SENSING_USERID": "nombre de usuario",
     "SENSING_LOUD": "¿fuerte?",
+    "faceSensing.goToPart": "ir a %1",
+    "faceSensing.pointInFaceTiltDirection": "apuntar en dirección de la inclinación de la cara",
+    "faceSensing.setSizeToFaceSize": "fijar tamaño al tamaño de la cara",
+    "faceSensing.whenTilted": "cuando la cara se inclina %1",
+    "faceSensing.whenSpriteTouchesPart": "cuando este objeto toca una %1",
+    "faceSensing.whenFaceDetected": "cuando se detecta una cara",
+    "faceSensing.faceDetected": "¿se detecta una cara?",
+    "faceSensing.faceTilt": "inclinación de la cara",
+    "faceSensing.faceSize": "tamaño de la cara",
     "text2speech.speakAndWaitBlock": "decir %1",
     "text2speech.setVoiceBlock": "fijar voz a %1",
     "text2speech.setLanguageBlock": "fijar idioma a %1",
@@ -212,6 +222,16 @@
   },
   "dropdowns": {},
   "ignorelt": [],
+  "faceParts": [
+    "nariz",
+    "boca",
+    "ojo izquierdo",
+    "ojo derecho",
+    "entre los ojos",
+    "oreja izquierda",
+    "oreja derecha",
+    "parte superior de la cabeza"
+  ],
   "soundEffects": [
     "tono",
     "paneo izquierda/derecha"
@@ -255,7 +275,10 @@
     "e ^",
     "10 ^"
   ],
-  "aliases": {},
+  "aliases": {
+    "girar izquierda %1 grados": "MOTION_TURNLEFT",
+    "girar derecha %1 grados": "MOTION_TURNRIGHT"
+  },
   "name": "Español Latinoamericano",
   "percentTranslated": 100
 }
