@@ -13,21 +13,36 @@ function indent(text) {
     .join("\n")
 }
 
-// Compute display width of a string, counting common CJK / fullwidth
-// characters as width 2 so alignment in mixed-language text looks correct.
-function displayWidth(str) {
-  if (!str) {
-    return 0
+// Approximate monospace columns for matrix continuations. Count a joined
+// emoji as one glyph when the runtime supports grapheme segmentation.
+let segmenter
+
+function displayWidth(text) {
+  if (/^[ -~]*$/.test(text)) {
+    return text.length
   }
-  str = String(str)
-  let w = 0
-  // Rough classification: common CJK ranges and fullwidth block
-  const wideRe =
-    /[\u2E80-\u2EFF\u2F00-\u2FDF\u3000-\u303F\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\uFF00-\uFFEF]/u
-  for (const ch of str) {
-    w += wideRe.test(ch) ? 2 : 1
+  if (!segmenter && typeof Intl !== "undefined" && Intl.Segmenter) {
+    segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" })
   }
-  return w
+  const glyphs = segmenter ? segmenter.segment(text) : text
+  let width = 0
+  for (const glyph of glyphs) {
+    const char = segmenter ? glyph.segment : glyph
+    if (
+      /^[\u0300-\u036f]/u.test(char) ||
+      char === "\u200d" ||
+      char === "\ufe0f"
+    ) {
+      continue
+    }
+    width +=
+      /^[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\uff01-\uff60\uffe0-\uffe6\u{1f300}-\u{1faff}\u{20000}-\u{3fffd}]/u.test(
+        char,
+      )
+        ? 2
+        : 1
+  }
+  return width
 }
 
 const DIFF_MARK = "\uFFFCDIFF"
@@ -118,38 +133,31 @@ export class Icon {
 }
 
 export class Matrix {
+  static get maxSize() {
+    return 16
+  }
+
   constructor(rows) {
-    // rows should already be 2D array of booleans from parsing
-    const inputRows = Array.isArray(rows) ? rows : []
-    // Make shallow copies and coerce non-array entries into arrays
-    this.rows = inputRows.map(row => (Array.isArray(row) ? row.slice() : [row]))
-
-    // Determine maximum row length
-    const maxLen = this.rows.reduce((m, r) => Math.max(m, r.length), 0)
-
-    // Pad short rows with false to make all rows the same length
-    for (let i = 0; i < this.rows.length; i++) {
-      const r = this.rows[i]
-      while (r.length < maxLen) {
-        r.push(false)
-      }
+    if (
+      !rows.length ||
+      rows.length > Matrix.maxSize ||
+      rows.some(row => !row.length || row.length > Matrix.maxSize)
+    ) {
+      throw new RangeError("Invalid matrix dimensions")
     }
+    const width = Math.max(...rows.map(row => row.length))
+    this.rows = rows.map(row =>
+      Array.from({ length: width }, (_, i) => !!row[i]),
+    )
   }
 
   get isMatrix() {
     return true
   }
 
-  stringify() {
-    // Format as {row1,row2,row3,...} where each cell is 0 or 1
-    const rowStrings = this.rows.map(row =>
-      row.map(cell => (cell ? "1" : "0")).join(""),
-    )
-    return `{${rowStrings.join(",")}}`
-  }
-
-  translate() {
-    // Matrix doesn't need translation
+  stringify(separator = ",") {
+    const rows = this.rows.map(row => row.map(Number).join(""))
+    return `{${rows.join(separator)}}`
   }
 }
 
@@ -165,22 +173,14 @@ export class Input {
     this.isInset =
       shape === "boolean" || shape === "stack" || shape === "reporter"
     this.isColor = shape === "color"
-    this.isMatrix = shape === "matrix"
+    this.isMatrix = value instanceof Matrix
     this.hasArrow = shape === "dropdown" || shape === "number-dropdown"
     this.isDarker =
       shape === "boolean" || shape === "stack" || shape === "dropdown"
     this.isSquare =
       shape === "string" || shape === "color" || shape === "dropdown"
 
-    // Check if value is a Matrix object
-    const isMatrixValue = value && typeof value === "object" && value.isMatrix
-
-    this.hasLabel = !(
-      this.isColor ||
-      this.isInset ||
-      this.isMatrix ||
-      isMatrixValue
-    )
+    this.hasLabel = !(this.isColor || this.isInset || this.isMatrix)
     this.label = this.hasLabel
       ? new Label(value, `literal-${this.shape}`)
       : null
@@ -191,36 +191,19 @@ export class Input {
   }
 
   stringify(parentPrefix = "") {
-    return this._stringify(parentPrefix)
+    return this._stringify(undefined, parentPrefix)
   }
 
-  _stringify(parentPrefix = "") {
+  _stringify(_extras, parentPrefix = "") {
     if (this.isColor) {
       assert(this.value[0] === "#")
       return `[${this.value}]`
     }
 
-    // Handle Matrix values
-    if (this.value && typeof this.value === "object" && this.value.isMatrix) {
-      const matrixStr = this.value.stringify()
-      // Calculate the indentation needed for alignment
-      // parentPrefix is the text before this input on the same line
-      // We need to account for: parentPrefix + "(" + "{"
-      const indentSpaces = Math.max(0, displayWidth(parentPrefix) + 2)
-      const indent = " ".repeat(indentSpaces)
-
-      // Split matrix string and add indentation to each line after the first
-      const parts = matrixStr.slice(1, -1).split(",") // Remove outer braces and split by comma
-      const formattedMatrix = parts
-        .map((part, index) => {
-          if (index === 0) {
-            return part
-          }
-          return `\n${indent}${part}`
-        })
-        .join(",")
-
-      return `({${formattedMatrix}} v)`
+    if (this.isMatrix) {
+      // Align continuation rows with the first digit after "({".
+      const padding = " ".repeat(displayWidth(parentPrefix) + 2)
+      return `(${this.value.stringify(`,\n${padding}`)} v)`
     }
 
     // Order sensitive; see #439
@@ -249,13 +232,8 @@ export class Input {
   }
 
   translate(_lang) {
-    if (this.hasArrow) {
-      const value = this.menu || this.value
-      // Don't create label for Matrix values
-      if (value && typeof value === "object" && value.isMatrix) {
-        return
-      }
-      this.value = value // TODO translate dropdown value
+    if (this.hasArrow && !this.isMatrix) {
+      this.value = this.menu || this.value // TODO translate dropdown value
       this.label = new Label(this.value, `literal-${this.shape}`)
     }
   }
@@ -301,10 +279,11 @@ export class Block {
     return prettyPrintDiff(this._stringify(extras))
   }
 
-  _stringify(extras) {
+  _stringify(extras, prefix = "", headerComment = "") {
     let firstInput = null
     let checkAlias = false
-    let currentLinePrefix = ""
+    let currentLinePrefix =
+      prefix + (this.isReporter || this.isBoolean ? "(" : "")
     let text = this.children
       .map((child, i, arr) => {
         if (child.isIcon) {
@@ -315,14 +294,17 @@ export class Block {
         }
         if (child.isScript) {
           currentLinePrefix = ""
-          return child.isEmpty ? "\n" : `\n${indent(child._stringify())}\n`
+          const header = headerComment
+          headerComment = ""
+          return (
+            header +
+            (child.isEmpty ? "\n" : `\n${indent(child._stringify())}\n`)
+          )
         }
         let next = arr[i + 1]
         next = next && next.name === "loopArrow" ? arr[i + 2] : next
         const needsSpace = !(next && next.isScript)
-        const value = child.isInput
-          ? child._stringify(currentLinePrefix)
-          : child._stringify()
+        const value = child._stringify(undefined, currentLinePrefix)
         const part = value.trim() + (needsSpace ? " " : "")
         const newline = part.lastIndexOf("\n")
         currentLinePrefix =
@@ -343,7 +325,10 @@ export class Block {
         let alias = aliases[0]
         // TODO make translate() not in-place, and use that
         if (inputPat.test(alias) && firstInput) {
-          alias = alias.replace(inputPat, firstInput._stringify())
+          const before = prefix + alias.slice(0, alias.search(inputPat))
+          alias = alias.replace(inputPat, () =>
+            firstInput._stringify(undefined, before),
+          )
         }
         return alias
       }
@@ -362,7 +347,7 @@ export class Block {
       if (this.info.isReset && this.info.category === "obsolete") {
         overrides += "reset"
       } else {
-        overrides += this.info.category
+        overrides += this.info.color || this.info.category
       }
     }
     if (this.info.shapeIsDefault === false) {
@@ -532,9 +517,9 @@ export class Glow {
     return prettyPrintDiff(this._stringify())
   }
 
-  _stringify() {
+  _stringify(_extras, prefix) {
     if (this.child.isBlock) {
-      return this.child._stringify("+")
+      return this.child._stringify("+", prefix)
     }
     const lines = this.child._stringify().split("\n")
     return lines
@@ -564,25 +549,12 @@ export class Script {
   _stringify() {
     return this.blocks
       .map(block => {
-        let line = block._stringify()
-        if (block.comment) {
-          // If this block contains a script (multi-line), insert the
-          // comment on the first line (the opening line) instead of
-          // appending it after the whole multi-line block (which would
-          // place it after the trailing "end").
-          if (block.isBlock && block.hasScript) {
-            const commentText = ` ${block.comment._stringify()}`
-            const nl = line.indexOf("\n")
-            if (nl !== -1) {
-              line = line.slice(0, nl) + commentText + line.slice(nl)
-            } else {
-              line += commentText
-            }
-          } else {
-            line += ` ${block.comment._stringify()}`
-          }
+        const comment = block.comment ? ` ${block.comment._stringify()}` : ""
+        // A matrix can span several lines before the first script begins.
+        if (comment && block.isBlock && block.hasScript) {
+          return block._stringify(undefined, "", comment)
         }
-        return line
+        return block._stringify() + comment
       })
       .join("\n")
   }

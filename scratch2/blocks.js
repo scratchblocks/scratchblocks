@@ -12,6 +12,7 @@ import {
   aliasExtensions,
 } from "../syntax/index.js"
 
+import { drawMatrix } from "../matrix.js"
 import SVG from "./draw.js"
 
 import style from "./style.js"
@@ -119,91 +120,11 @@ class IconView {
   }
 }
 
-class MatrixView {
-  constructor(matrix) {
-    Object.assign(this, matrix)
-    this.x = 0
-
-    if (this.rows && this.rows.length > 0) {
-      const numRows = this.rows.length
-      const numCols = this.rows[0].length
-
-      // Calculate cell size based on target height and number of rows
-      const cellSpacing = 0.5
-      const targetHeight = 10 // Target height for matrix display (scratch2 text dropdown is 14, subtract padding)
-      const availableHeight = targetHeight - (numRows - 1) * cellSpacing
-      this.cellSize = Math.max(1, Math.floor(availableHeight / numRows))
-
-      // Calculate actual rendered dimensions
-      this.width = numCols * (this.cellSize + cellSpacing) - cellSpacing
-      this.height = numRows * (this.cellSize + cellSpacing) - cellSpacing
-    } else {
-      this.width = 0
-      this.height = 0
-      this.cellSize = 0
-    }
-  }
-
-  get isMatrix() {
-    return true
-  }
-
-  measure() {
-    // Already measured in constructor
-  }
-
-  draw(parent) {
-    if (!this.rows || this.rows.length === 0) {
-      return SVG.group([])
-    }
-
-    const cellSize = this.cellSize
-    const cellSpacing = 0.5
-    const totalCellSize = cellSize + cellSpacing
-    const elements = []
-
-    // Draw matrix cells
-    for (let rowIdx = 0; rowIdx < this.rows.length; rowIdx++) {
-      const row = this.rows[rowIdx]
-      for (let colIdx = 0; colIdx < row.length; colIdx++) {
-        const cell = row[colIdx]
-        const x = colIdx * totalCellSize
-        const y = rowIdx * totalCellSize
-
-        const isFilled = cell === true
-
-        // Use custom color or category-based styling
-        const rect = SVG.el("rect", {
-          x: x,
-          y: y,
-          width: cellSize,
-          height: cellSize,
-          "stroke-width": 0,
-        })
-
-        if (isFilled) {
-          rect.setAttribute("fill", "#FFFFFF")
-        } else {
-          rect.classList.add(`sb-${parent.info.category}`)
-        }
-
-        elements.push(rect)
-      }
-    }
-
-    return SVG.group(elements)
-  }
-}
-
 class InputView {
   constructor(input) {
     Object.assign(this, input)
     if (input.label) {
       this.label = newView(input.label)
-    }
-    // Create MatrixView if value is a Matrix
-    if (input.value && input.value.isMatrix) {
-      this.matrixView = new MatrixView(input.value)
     }
 
     this.x = 0
@@ -212,9 +133,6 @@ class InputView {
   measure() {
     if (this.hasLabel) {
       this.label.measure()
-    }
-    if (this.matrixView) {
-      this.matrixView.measure()
     }
   }
 
@@ -235,17 +153,15 @@ class InputView {
   draw(parent) {
     let w
     let label
-    let px
-
-    // Check if this has a matrix view
-    const hasMatrix = !!this.matrixView
-
-    if (hasMatrix) {
-      // Use same padding as text dropdowns for consistency
-      px = 4
-      const matrixWidth = this.matrixView.width
-      w = matrixWidth + px + 4 // Left padding + right margin before arrow
-      this.height = 14 // Fixed height matching scratch2 text dropdown
+    let h = this.isRound || this.isColor ? 13 : 14
+    let matrix
+    if (this.isMatrix) {
+      matrix = drawMatrix(SVG, this.value, parent.info.color, {
+        gap: 0.5,
+        className: "sb-matrix",
+      })
+      h = Math.max(14, Math.ceil(matrix.height + 4))
+      w = Math.max(h - 10, matrix.width + 2 * Math.ceil(h / 3))
     } else if (this.hasLabel) {
       label = this.label.draw()
       w = Math.max(
@@ -260,52 +176,35 @@ class InputView {
       w += 10
     }
     this.width = w
+    this.height = h
 
-    const h = (this.height = hasMatrix
-      ? 14
-      : this.isRound || this.isColor
-        ? 13
-        : 14)
-
-    // For matrix inputs, use rounded rect shape but with dropdown styling
-    const shapeForRender = hasMatrix ? "number-dropdown" : this.shape
-    let el = InputView.shapes[shapeForRender](w, h)
-
+    let el = InputView.shapes[this.shape](w, h)
     if (this.isColor) {
       SVG.setProps(el, {
         fill: this.value,
       })
-    } else if (this.isDarker || hasMatrix) {
-      // Apply darkRect styling for dropdown-like appearance
-      el = darkRect(w, h, parent.info.category, el)
+    } else if (this.isDarker || this.isMatrix) {
       if (parent.info.color) {
-        SVG.setProps(el, {
-          fill: parent.info.color,
-        })
+        SVG.setProps(el, { fill: parent.info.color })
       }
+      el = darkRect(w, h, parent.info.category, el)
     }
 
     const result = SVG.group([
       SVG.setProps(el, {
-        class: `sb-input sb-input-${hasMatrix ? "number-dropdown" : this.shape}`,
+        class: `sb-input sb-input-${this.shape}`,
       }),
     ])
-
-    // Render matrix content using MatrixView
-    if (hasMatrix) {
-      const matrixStartX = px
-      const matrixStartY = (h - this.matrixView.height) / 2
-
-      const matrixEl = this.matrixView.draw(parent)
-      result.appendChild(SVG.move(matrixStartX, matrixStartY, matrixEl))
-    }
-
-    if (this.hasLabel) {
+    if (matrix) {
+      result.appendChild(
+        SVG.move(Math.ceil(h / 3), (h - matrix.height) / 2, matrix.el),
+      )
+    } else if (this.hasLabel) {
       const x = this.isRound ? 5 : 4
       result.appendChild(SVG.move(x, 0, label))
     }
     if (this.hasArrow) {
-      const y = this.shape === "dropdown" ? 5 : 4
+      const y = matrix ? (h - 4) / 2 : this.shape === "dropdown" ? 5 : 4
       result.appendChild(
         SVG.move(
           w - 10,

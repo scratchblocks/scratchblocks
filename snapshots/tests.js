@@ -1320,3 +1320,24 @@ wenn ein Gesicht erkannt wird
 `,
   "de",
 )
+
+for (const style of ["scratch2", "scratch3"]) {
+  test(
+    style,
+    "en-matrix",
+    `
+display ({01010,
+          10101,
+          10001,
+          01010,
+          00100} v)
+display ({00000,00000,00000,00000,00000} v)
+display ({11111,11111,11111,11111,11111} v)
+display ({10101,01010} v)
+display ({1,0,1,0,1,0,1,0,1,0,1,0,1,0,1,0} v)
+display ({101,010,101} v) :: #ff5500
+display ({101,010,101} v) :: #6ad
+display [heart v]
+`,
+  )
+}

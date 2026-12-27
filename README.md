@@ -17,6 +17,33 @@ It's MIT licensed, so you can use it in your projects.
 
 For the full guide to the syntax, see [the wiki](https://en.scratch-wiki.info/wiki/Block_Plugin/Syntax).
 
+## LED matrix inputs
+
+Use a matrix in the micro:bit `display` block to draw a pattern. These two
+examples display the same 5×5 heart in Scratch 2 and Scratch 3 styles.
+
+```scratchblocks
+display ({01010,10101,10001,01010,00100} v)
+
+display ({01010,
+          10101,
+          10001,
+          01010,
+          00100} v)
+```
+
+Read each row from left to right, starting at the top. A `1` lights an LED
+and a `0` leaves it off. Separate rows with commas. Spaces, tabs and line
+breaks inside the braces are optional. Keep the space before the dropdown
+marker `v`.
+
+- A grid can have 1–16 rows and 1–16 columns. Rectangular grids work too.
+- Short rows are padded with zeros on the right. For example, `({1,011} v)`
+  becomes `({100,011} v)` when written back out, with each row on its own line.
+- Empty rows, nonbinary digits, other text or oversized grids fall back to
+  ordinary block parsing. Existing dropdowns such as `display [heart v]`
+  still work.
+
 # Usage
 
 ## MediaWiki

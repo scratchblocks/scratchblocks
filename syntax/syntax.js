@@ -228,6 +228,7 @@ function parseLines(code, languages) {
     }
   }
   let sawNL
+  let lineDiff
 
   let define = []
   languages.map(lang => {
@@ -402,101 +403,47 @@ function parseLines(code, languages) {
     return makeBlock("stack", children)
   }
 
+  // Keep the parser cursor untouched until the entire dropdown matches.
+  function pMatrix() {
+    const rows = [[]]
+    let pos = index + 1
+    while (pos < code.length) {
+      const c = code[pos++]
+      const row = rows[rows.length - 1]
+      if (c === "0" || c === "1") {
+        if (row.length === Matrix.maxSize) {
+          return
+        }
+        row.push(c === "1")
+      } else if (c === "," && row.length && rows.length < Matrix.maxSize) {
+        rows.push([])
+      } else if (c === "}" && row.length) {
+        const end = /^[ \t]+v\)/.exec(code.slice(pos))
+        if (!end) {
+          return
+        }
+        index = pos + end[0].length
+        tok = code[index]
+        return new Input("number-dropdown", new Matrix(rows))
+      } else if (c === "\n") {
+        // A diff can repeat its sign on each continuation line.
+        if (lineDiff && code[pos] === lineDiff && code[pos + 1] === " ") {
+          pos += 2
+        }
+      } else if (c !== " " && c !== "\t" && c !== "\r") {
+        return
+      }
+    }
+  }
+
   function pReporter() {
     next() // '('
 
-    // Check if this is a matrix pattern: ({...} v)
     if (tok === "{") {
-      const savedIndex = index
-      const savedTok = tok
-
-      // Try to parse as matrix
-      let braceCount = 1
-      let matrixContent = ""
-      next() // skip '{'
-
-      while (tok && braceCount > 0) {
-        if (tok === "{") {
-          braceCount++
-        } else if (tok === "}") {
-          braceCount--
-          if (braceCount === 0) {
-            break
-          }
-        }
-        matrixContent += tok
-        next()
+      const matrix = pMatrix()
+      if (matrix) {
+        return matrix
       }
-
-      // Check if followed by ' v)'
-      if (tok === "}" && braceCount === 0) {
-        next() // skip '}'
-
-        // Check for whitespace and 'v' and ')'
-        let afterBrace = 0
-        while (afterBrace < code.length && code[index + afterBrace] === " ") {
-          afterBrace++
-        }
-
-        if (
-          index + afterBrace < code.length &&
-          code[index + afterBrace] === "v" &&
-          index + afterBrace + 1 < code.length &&
-          code[index + afterBrace + 1] === ")"
-        ) {
-          // This is a matrix! Parse it
-          index += afterBrace
-          tok = code[index]
-          next() // skip 'v'
-          next() // skip ')'
-
-          // Glow prefixes each continuation line with "+ " when stringified.
-          matrixContent = matrixContent.replace(/\n\+ /g, "\n")
-          const rows = []
-          let currentRow = ""
-
-          for (let i = 0; i < matrixContent.length; i++) {
-            const c = matrixContent[i]
-            if (c === "\n" || c === " " || c === "\t") {
-              // Skip whitespace
-              continue
-            } else if (c === ",") {
-              // End of row
-              if (currentRow.trim()) {
-                // Convert string digits to boolean values
-                const booleanRow = currentRow
-                  .trim()
-                  .split("")
-                  .map(ch => ch === "1")
-                rows.push(booleanRow)
-                currentRow = ""
-              }
-            } else {
-              // Add to current row
-              currentRow += c
-            }
-          }
-
-          // Add last row if any
-          if (currentRow.trim()) {
-            // Convert string digits to boolean values
-            const booleanRow = currentRow
-              .trim()
-              .split("")
-              .map(ch => ch === "1")
-            rows.push(booleanRow)
-          }
-
-          // Return as a number-dropdown input containing the matrix
-          const matrix = new Matrix(rows)
-          const input = new Input("number-dropdown", matrix, null)
-          return input
-        }
-      }
-
-      // Reset if not a valid matrix pattern
-      index = savedIndex
-      tok = savedTok
     }
 
     const escaped = tok === "\\"
@@ -657,9 +604,9 @@ function parseLines(code, languages) {
   }
 
   function pLine() {
-    let diff
+    lineDiff = undefined
     if (tok === "+" || tok === "-") {
-      diff = tok
+      lineDiff = tok
       next()
     }
     const block = pBlock()
@@ -672,7 +619,7 @@ function parseLines(code, languages) {
       block.comment = comment
     }
     if (block) {
-      block.diff = diff
+      block.diff = lineDiff
     }
     return block
   }
