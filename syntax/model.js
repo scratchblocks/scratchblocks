@@ -439,7 +439,13 @@ export class Glow {
     }
     const lines = this.child._stringify().split("\n")
     return lines
-      .map(line => (line.includes(DIFF_MARK) ? line : `${DIFF_MARK}+ ${line}`))
+      .map(line => {
+        // Indented lines belong to nested scripts with their own diff markers.
+        if (line.startsWith(" ") || line.includes(DIFF_MARK)) {
+          return line
+        }
+        return `${DIFF_MARK}+ ${line}`
+      })
       .join("\n")
   }
 
