@@ -726,6 +726,29 @@ describe("c blocks", () => {
     expect(parseBlock("end").info.shape).toBe("stack")
   })
 
+  test("#502: comments in a custom C block belong to the inner block", () => {
+    const outer = parseBlock("if <> then {\n block // comment\n}:: control")
+    const [inner] = outer.children.find(c => c.isScript).blocks
+    expect(inner.children.map(c => c.value)).toEqual(["block"])
+    expect(inner.comment.stringify()).toBe("// comment")
+  })
+
+  test("#502: a standalone comment stays separate from the previous block", () => {
+    const outer = parseBlock("custom {\n show\n // note\n hide\n}")
+    const body = outer.children.find(c => c.isScript)
+    expect(body.blocks[0].comment).toBeNull()
+    expect(body.blocks[1].isComment).toBe(true)
+    expect(body.blocks[2].info.selector).toBe("hide")
+  })
+
+  test("#502: comments stop at the closing brace, not inside a string", () => {
+    const outer = parseBlock("custom {say [a//b] // note} tail")
+    const inner = outer.children[1]
+    expect(inner.children[1].value).toBe("a//b")
+    expect(inner.comment.stringify()).toBe("// note")
+    expect(outer.children[2].value).toBe("tail")
+  })
+
   test("#567: comments", () => {
     const script = "if <> then // comment\nend"
     expect(parseScript(script).stringify()).toEqual(script)
