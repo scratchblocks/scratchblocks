@@ -276,7 +276,7 @@ function parseLines(code, languages) {
       if (tok === end) {
         break
       }
-      if (tok === "/" && peek() === "/" && !end) {
+      if (tok === "/" && peek() === "/" && (!end || end === "}")) {
         break
       }
 
@@ -378,11 +378,25 @@ function parseLines(code, languages) {
   }
 
   function pBlock(end) {
-    const children = pParts(end)
+    let block = blockFromParts(pParts(end))
+    if (tok === "/" && peek() === "/") {
+      const comment = pComment(end)
+      comment.hasBlock = block && block.children.length
+      if (comment.hasBlock) {
+        block.comment = comment
+      } else {
+        block = comment
+      }
+    }
+
     if (tok && tok === "\n") {
       sawNL = true
       next()
     }
+    return block
+  }
+
+  function blockFromParts(children) {
     if (children.length === 0) {
       return
     }
@@ -555,9 +569,6 @@ function parseLines(code, languages) {
       comment += tok
       next()
     }
-    if (tok && tok === "\n") {
-      next()
-    }
     return new Comment(comment, true)
   }
 
@@ -568,15 +579,7 @@ function parseLines(code, languages) {
       next()
     }
     const block = pBlock()
-    if (tok === "/" && peek() === "/") {
-      const comment = pComment()
-      comment.hasBlock = block && block.children.length
-      if (!comment.hasBlock) {
-        return comment
-      }
-      block.comment = comment
-    }
-    if (block) {
+    if (block && !block.isComment) {
       block.diff = diff
     }
     return block
