@@ -1055,6 +1055,11 @@ describe("diff", () => {
     expect(parseScript(code).stringify()).toEqual(code)
   })
 
+  test("#624: a diff on a loop does not mark its body", () => {
+    const script = parseScript("+forever\nshow\nend")
+    expect(script.stringify()).toEqual("+ forever\n    show\n+ end")
+  })
+
   test("#602: negation diff gets stringified", () => {
     const code = "- clear"
     expect(parseScript(code).stringify()).toEqual(code)
