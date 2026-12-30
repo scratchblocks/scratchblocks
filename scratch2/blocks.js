@@ -12,6 +12,7 @@ import {
   aliasExtensions,
 } from "../syntax/index.js"
 
+import { drawMatrix } from "../matrix.js"
 import SVG from "./draw.js"
 
 import style from "./style.js"
@@ -152,7 +153,16 @@ class InputView {
   draw(parent) {
     let w
     let label
-    if (this.hasLabel) {
+    let h = this.isRound || this.isColor ? 13 : 14
+    let matrix
+    if (this.isMatrix) {
+      matrix = drawMatrix(SVG, this.value, parent.info.color, {
+        gap: 0.5,
+        className: "sb-matrix",
+      })
+      h = Math.max(14, Math.ceil(matrix.height + 4))
+      w = Math.max(h - 10, matrix.width + 2 * Math.ceil(h / 3))
+    } else if (this.hasLabel) {
       label = this.label.draw()
       w = Math.max(
         14,
@@ -166,21 +176,18 @@ class InputView {
       w += 10
     }
     this.width = w
-
-    const h = (this.height = this.isRound || this.isColor ? 13 : 14)
+    this.height = h
 
     let el = InputView.shapes[this.shape](w, h)
     if (this.isColor) {
       SVG.setProps(el, {
         fill: this.value,
       })
-    } else if (this.isDarker) {
-      el = darkRect(w, h, parent.info.category, el)
+    } else if (this.isDarker || this.isMatrix) {
       if (parent.info.color) {
-        SVG.setProps(el, {
-          fill: parent.info.color,
-        })
+        SVG.setProps(el, { fill: parent.info.color })
       }
+      el = darkRect(w, h, parent.info.category, el)
     }
 
     const result = SVG.group([
@@ -188,12 +195,16 @@ class InputView {
         class: `sb-input sb-input-${this.shape}`,
       }),
     ])
-    if (this.hasLabel) {
+    if (matrix) {
+      result.appendChild(
+        SVG.move(Math.ceil(h / 3), (h - matrix.height) / 2, matrix.el),
+      )
+    } else if (this.hasLabel) {
       const x = this.isRound ? 5 : 4
       result.appendChild(SVG.move(x, 0, label))
     }
     if (this.hasArrow) {
-      const y = this.shape === "dropdown" ? 5 : 4
+      const y = matrix ? (h - 4) / 2 : this.shape === "dropdown" ? 5 : 4
       result.appendChild(
         SVG.move(
           w - 10,

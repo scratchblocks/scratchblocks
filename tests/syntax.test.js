@@ -1,4 +1,4 @@
-import { parse, loadLanguages, allLanguages } from "../syntax"
+import { parse, loadLanguages, allLanguages, Matrix } from "../syntax"
 
 import de from "../locales/de.json" with { type: "json" }
 import ja from "../locales/ja.json" with { type: "json" }
@@ -529,6 +529,28 @@ describe("disambiguation", () => {
     )
   })
 
+  const microbitDisplayMatrix = {
+    shape: "stack",
+    id: "microbit.displaySymbol",
+  }
+
+  test("microbit display matrix: ja", () => {
+    expect(
+      parseBlock("({10101,0,0,0,1} v) を表示する", optionsFor("ja")).info,
+    ).toMatchObject(microbitDisplayMatrix)
+  })
+
+  const microbitDisplayText = {
+    shape: "stack",
+    id: "microbit.displayText",
+  }
+
+  test("microbit display text: ja", () => {
+    expect(
+      parseBlock("[{10101,0,0,0,1}] を表示する", optionsFor("ja")).info,
+    ).toMatchObject(microbitDisplayText)
+  })
+
   const simpleRemapping = new Map([
     [
       {
@@ -1050,3 +1072,115 @@ describe("diff", () => {
 })
 
 // TODO test { } handling
+
+describe("matrix inputs", () => {
+  const heart = "display ({01010,10101,10001,01010,00100} v)"
+
+  test("recognizes the micro:bit block and stores boolean cells", () => {
+    const block = parseBlock(heart)
+    expect(block.info.id).toBe("microbit.displaySymbol")
+    const input = block.children[1]
+    expect(input).toMatchObject({
+      shape: "number-dropdown",
+      isMatrix: true,
+      hasArrow: true,
+      hasLabel: false,
+      label: null,
+    })
+    expect(input.value).toBeInstanceOf(Matrix)
+    expect(input.value.rows[0]).toEqual([false, true, false, true, false])
+    expect(input.value.stringify()).toBe("{01010,10101,10001,01010,00100}")
+    expect(parseBlock(block.stringify()).children[1].value).toEqual(input.value)
+  })
+
+  test("accepts spaces, tabs and CRLF, padding short rows on the right", () => {
+    const input = parseBlock("display ({1 0 1,\r\n\t0 1, 1} v)").children[1]
+    expect(input.value.rows).toEqual([
+      [true, false, true],
+      [false, true, false],
+      [true, false, false],
+    ])
+    expect(input.stringify()).toBe("({101,\n  010,\n  100} v)")
+  })
+
+  test("accepts the largest grid without truncation", () => {
+    const body = Array(16).fill("10".repeat(8)).join(",")
+    const input = parseBlock(`display ({${body}} v)`).children[1]
+    expect(input.value.stringify()).toBe(`{${body}}`)
+  })
+
+  test.each([
+    "{}",
+    "{ }",
+    "{abc}",
+    "{10x,01}",
+    "{,1}",
+    "{1,}",
+    "{10,,01}",
+    "{10, ,01}",
+    "{10,\n+ 01}",
+    "{10,\n- 01}",
+    `{${"1".repeat(17)}}`,
+    `{${Array(17).fill("1").join(",")}}`,
+  ])("leaves %s to the embedded block parser", body => {
+    const block = parseBlock(`display (${body} v)`)
+    expect(block.children[1].isBlock).toBe(true)
+  })
+
+  test.each([
+    ["say ({move (10) steps} v)", "say (move (10) steps v)"],
+    ["display ({abc} v)", "display (abc v)"],
+    ["display ({10,01}v)", "display (10,01 v)"],
+    ["display ({10,01})", "display (10,01)"],
+    ["display [heart v]", "display [heart v]"],
+    ["display (1 v)", "display (1 v)"],
+    ["say [({10,01} v)]", "say [({10,01} v)]"],
+  ])("preserves existing syntax for %s", (source, expected) => {
+    expect(parseBlock(source).stringify()).toBe(expected)
+  })
+
+  test("translation preserves the grid and dropdown", () => {
+    const doc = parse(heart)
+    doc.translate(allLanguages.de)
+    const text = doc.stringify()
+    expect(text).toBe(
+      "zeige ({01010,\n        10101,\n        10001,\n        01010,\n        00100} v) an",
+    )
+    const block = parseBlock(text, optionsFor("de"))
+    expect(block.children[1].isMatrix).toBe(true)
+    block.translate(allLanguages.en)
+    expect(block.stringify()).toBe(parse(heart).stringify())
+  })
+
+  test("keeps nested commands intact after a failed match", () => {
+    const doc = parse("say ({move (10) steps} v)\ndisplay ({1} v)")
+    expect(doc.stringify()).toBe("say (move (10) steps v)\ndisplay ({1} v)")
+  })
+
+  test.each([
+    ["say (foo ({01,10} v))", "say (foo ({01,\n           10} v))"],
+    ["say <foo ({01,10} v)>", "say <foo ({01,\n           10} v)>"],
+    ["turn cw ({01,10} v) degrees", "turn cw ({01,\n          10} v) degrees"],
+    ["🚀 ({10,01} v)", "🚀 ({10,\n     01} v)"],
+    ["e\u0301 ({10,01} v)", "e\u0301 ({10,\n    01} v)"],
+    ["display ({10,01} v) :: #f80", "display ({10,\n          01} v) :: #f80"],
+    ["- display ({10,\n- 01} v)", "- display ({10,\n            01} v)"],
+    [
+      "repeat ({10,01} v) // note\nend",
+      "repeat ({10,\n         01} v) // note\nend",
+    ],
+    [
+      "say (join ({10,01} v) ({11,00} v))",
+      "say (join ({10,\n            01} v) ({11,\n                     00} v))",
+    ],
+    ["显示 ({10,01} v)", "显示 ({10,\n       01} v)"],
+    [
+      "repeat (2)\n  display ({10,01} v)\nend",
+      "repeat (2)\n  display ({10,\n            01} v)\nend",
+    ],
+    ["+ display ({10,01} v)", "+ display ({10,\n            01} v)"],
+  ])("preserves rows and alignment for %s", (source, expected) => {
+    expect(parse(source).stringify()).toBe(expected)
+    expect(parse(expected).stringify()).toBe(expected)
+  })
+})

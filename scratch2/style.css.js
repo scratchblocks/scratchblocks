@@ -8,6 +8,10 @@ export default `
   word-spacing: +1px;
 }
 
+.sb-matrix {
+  fill: #fff;
+}
+
 .sb-obsolete {
   fill: #d42828;
 }

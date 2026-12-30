@@ -13,6 +13,7 @@ import {
   Glow,
   Script,
   Document,
+  Matrix,
 } from "./model.js"
 
 import {
@@ -227,6 +228,7 @@ function parseLines(code, languages) {
     }
   }
   let sawNL
+  let lineDiff
 
   let define = []
   languages.map(lang => {
@@ -401,8 +403,48 @@ function parseLines(code, languages) {
     return makeBlock("stack", children)
   }
 
+  // Keep the parser cursor untouched until the entire dropdown matches.
+  function pMatrix() {
+    const rows = [[]]
+    let pos = index + 1
+    while (pos < code.length) {
+      const c = code[pos++]
+      const row = rows[rows.length - 1]
+      if (c === "0" || c === "1") {
+        if (row.length === Matrix.maxSize) {
+          return
+        }
+        row.push(c === "1")
+      } else if (c === "," && row.length && rows.length < Matrix.maxSize) {
+        rows.push([])
+      } else if (c === "}" && row.length) {
+        const end = /^[ \t]+v\)/.exec(code.slice(pos))
+        if (!end) {
+          return
+        }
+        index = pos + end[0].length
+        tok = code[index]
+        return new Input("number-dropdown", new Matrix(rows))
+      } else if (c === "\n") {
+        // A diff can repeat its sign on each continuation line.
+        if (lineDiff && code[pos] === lineDiff && code[pos + 1] === " ") {
+          pos += 2
+        }
+      } else if (c !== " " && c !== "\t" && c !== "\r") {
+        return
+      }
+    }
+  }
+
   function pReporter() {
     next() // '('
+
+    if (tok === "{") {
+      const matrix = pMatrix()
+      if (matrix) {
+        return matrix
+      }
+    }
 
     const escaped = tok === "\\"
 
@@ -562,9 +604,9 @@ function parseLines(code, languages) {
   }
 
   function pLine() {
-    let diff
+    lineDiff = undefined
     if (tok === "+" || tok === "-") {
-      diff = tok
+      lineDiff = tok
       next()
     }
     const block = pBlock()
@@ -577,7 +619,7 @@ function parseLines(code, languages) {
       block.comment = comment
     }
     if (block) {
-      block.diff = diff
+      block.diff = lineDiff
     }
     return block
   }

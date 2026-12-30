@@ -71,6 +71,7 @@ ${createRule("extension", name, style)}
 ${createRule("obsolete", name, style)}
 ${createRule("grey", name, style)}
 
+svg${name} .sb3-matrix,
 svg${name} .sb3-label {
   fill: ${style.label};
 }

@@ -11,6 +11,7 @@ import {
   aliasExtensions,
 } from "../syntax/index.js"
 
+import { drawMatrix } from "../matrix.js"
 import SVG from "./draw.js"
 import style from "./style.js"
 const {
@@ -190,7 +191,21 @@ export class InputView {
     let w
     let label
     let px
-    if (this.isBoolean) {
+    let h = 32
+    let matrix
+    if (this.isMatrix) {
+      matrix = drawMatrix(SVG, this.value, parent.info.color, {
+        gap: 1,
+        radius: 1,
+        className: "sb3-matrix",
+        // Classic Scratch and TurboWarp show unlit LEDs in the block color.
+        offClass: parent.info.color ? null : `sb3-${parent.info.category}`,
+      })
+      h = Math.max(h, matrix.height + 8)
+      // The classic 66×32 field places its first LED at (13, 4).
+      px = Math.max(13, Math.ceil(h / 3))
+      w = Math.max(h, matrix.width + px + 29)
+    } else if (this.isBoolean) {
       w = 48
     } else if (this.isColor) {
       w = 40
@@ -210,8 +225,7 @@ export class InputView {
       w = this.isInset ? 30 : null
     }
     this.width = w
-
-    const h = (this.height = 32)
+    this.height = h
 
     const el = InputView.shapes[this.shape](w, h)
     SVG.setProps(el, {
@@ -255,14 +269,16 @@ export class InputView {
     }
 
     const result = SVG.group([el])
-    if (this.hasLabel) {
+    if (matrix) {
+      result.appendChild(SVG.move(px, (h - matrix.height) / 2, matrix.el))
+    } else if (this.hasLabel) {
       result.appendChild(label)
     }
     if (this.hasArrow) {
       result.appendChild(
         SVG.move(
-          w - 24,
-          12.8505114083, // (12 - ((12 / 12.71) * 8.79)) / 2 + 11
+          w - (matrix ? 20 : 24),
+          12.8505114083 + (matrix ? (h - 32) / 2 - 1 : 0),
           SVG.symbol(
             iconStyle === "high-contrast"
               ? "#sb3-dropdownArrow-high-contrast"
