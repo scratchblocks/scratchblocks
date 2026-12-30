@@ -1012,6 +1012,22 @@ describe("define hats", () => {
 })
 
 describe("misc regression test", () => {
+  test.each(["repeat{", "repeat{}}"])(
+    "#542: a nested inline block keeps the outer script multiline (%s)",
+    ending => {
+      const outer = parseBlock(
+        "repeat {\n    move (10) steps\n        " + ending,
+      )
+      const body = outer.children[1]
+      expect(body.isScript).toBe(true)
+      expect(body.blocks.map(b => b.info.selector)).toEqual([
+        "forward:",
+        "doRepeat",
+      ])
+      expect(body.blocks[1].children[1].isBlock).toBe(true)
+    },
+  )
+
   test("#534", () => {
     expect(parseBlock("::+").info).toMatchObject({ category: "obsolete" })
   })

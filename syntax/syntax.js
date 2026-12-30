@@ -213,7 +213,11 @@ function isDefineBlock(children, lang) {
 function parseLines(code, languages) {
   let tok = code[0]
   let index = 0
+  let lineNumber = 1
   function next() {
+    if (tok === "\n") {
+      lineNumber++
+    }
     tok = code[++index]
   }
   function peek() {
@@ -226,7 +230,6 @@ function parseLines(code, languages) {
       }
     }
   }
-  let sawNL
 
   let define = []
   languages.map(lang => {
@@ -380,7 +383,6 @@ function parseLines(code, languages) {
   function pBlock(end) {
     const children = pParts(end)
     if (tok && tok === "\n") {
-      sawNL = true
       next()
     }
     if (children.length === 0) {
@@ -485,7 +487,7 @@ function parseLines(code, languages) {
   function pEmbedded() {
     next() // '{'
 
-    sawNL = false
+    const startLine = lineNumber
     const f = function () {
       while (tok && tok !== "}") {
         const block = pBlock("}")
@@ -503,7 +505,7 @@ function parseLines(code, languages) {
     if (tok === "}") {
       next()
     }
-    if (!sawNL) {
+    if (lineNumber === startLine) {
       assert(blocks.length <= 1)
       return blocks.length ? blocks[0] : makeBlock("stack", [])
     }
