@@ -1178,7 +1178,7 @@ describe("matrix inputs", () => {
       "repeat (2)\n  display ({10,01} v)\nend",
       "repeat (2)\n  display ({10,\n            01} v)\nend",
     ],
-    ["+ display ({10,01} v)", "+ display ({10,\n+           01} v)"],
+    ["+ display ({10,01} v)", "+ display ({10,\n            01} v)"],
   ])("preserves rows and alignment for %s", (source, expected) => {
     expect(parse(source).stringify()).toBe(expected)
     expect(parse(expected).stringify()).toBe(expected)
