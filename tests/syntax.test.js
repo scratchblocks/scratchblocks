@@ -529,6 +529,28 @@ describe("disambiguation", () => {
     )
   })
 
+  const microbitDisplayMatrix = {
+    shape: "stack",
+    id: "microbit.displaySymbol",
+  }
+
+  test("microbit display matrix: ja", () => {
+    expect(
+      parseBlock("({10101,0,0,0,1} v) を表示する", optionsFor("ja")).info,
+    ).toMatchObject(microbitDisplayMatrix)
+  })
+
+  const microbitDisplayText = {
+    shape: "stack",
+    id: "microbit.displayText",
+  }
+
+  test("microbit display text: ja", () => {
+    expect(
+      parseBlock("[{10101,0,0,0,1}] を表示する", optionsFor("ja")).info,
+    ).toMatchObject(microbitDisplayText)
+  })
+
   const simpleRemapping = new Map([
     [
       {

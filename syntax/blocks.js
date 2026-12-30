@@ -415,6 +415,15 @@ disambig("ev3.buttonPressed", "microbit.isButtonPressed", (children, _lang) => {
   return false
 })
 
+// Required for Japanese (and ja-Hira), Maori, and Mongolian.
+disambig(
+  "microbit.displaySymbol",
+  "microbit.displayText",
+  (children, _lang) => {
+    return children.some(child => child.isMatrix)
+  },
+)
+
 specialCase("CONTROL_STOP", (_, children, lang) => {
   // Cap block unless argument is "other scripts in sprite"
   const last = children[children.length - 1]
