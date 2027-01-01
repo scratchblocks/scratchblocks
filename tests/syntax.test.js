@@ -905,8 +905,8 @@ describe("translate", () => {
 
   test("translates stop block: en -> ja", () => {
     const b = parseBlock("stop [all v]")
-    b.translate(allLanguages.ja)
-    // Note: currently we don't translate dropdown menu contents.
+    // Older language packs have no dropdown translations.
+    b.translate({ ...allLanguages.ja, dropdowns: {} })
     expect(b.stringify()).toEqual("[all v]")
   })
 

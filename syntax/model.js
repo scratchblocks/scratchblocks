@@ -162,10 +162,31 @@ export class Input {
             : text
   }
 
-  translate(_lang) {
+  translate(lang, source, slot) {
     if (this.hasArrow) {
-      const value = this.menu || this.value
-      this.value = value // TODO translate dropdown value
+      // Keep the original meaning across repeated translations, even if an
+      // intermediate language lacks a translation or has ambiguous labels.
+      if (slot && this.dropdownKey === undefined) {
+        const menu = source.dropdowns?.[slot] || {}
+        const matches = Object.keys(menu).filter(
+          key => menu[key] === this.value,
+        )
+        this.dropdownKey =
+          source.code === "en"
+            ? this.value
+            : matches.length === 1
+              ? matches[0]
+              : null
+      }
+      const key = this.dropdownKey
+      const menu = lang.dropdowns?.[slot]
+      if (key != null) {
+        if (lang.code === "en") {
+          this.value = key
+        } else if (menu && Object.prototype.hasOwnProperty.call(menu, key)) {
+          this.value = menu[key]
+        }
+      }
       this.label = new Label(this.value, `literal-${this.shape}`)
     }
   }
@@ -349,20 +370,31 @@ export class Block {
       child => !child.isLabel && !child.isIcon,
     )
 
-    if (!isShallow) {
-      rawArgs.forEach(child => child.translate(lang))
-    }
-
     // Work out indexes of existing children
     const oldParts = parseSpec(oldSpec).parts
     const oldInputOrder = oldParts
       .map(part => parseInputNumber(part))
       .filter(x => x)
 
+    if (!isShallow) {
+      rawArgs.forEach((child, index) => {
+        if (child.hasArrow) {
+          child.translate(
+            lang,
+            this.info.language,
+            `${id}:${oldInputOrder[index]}`,
+          )
+        } else {
+          child.translate(lang)
+        }
+      })
+    }
+
     let highestNumber = 0
-    const args = oldInputOrder.map(number => {
+    const args = []
+    oldInputOrder.forEach((number, index) => {
       highestNumber = Math.max(highestNumber, number)
-      return rawArgs[number - 1]
+      args[number - 1] = rawArgs[index]
     })
     const remainingArgs = rawArgs.slice(highestNumber)
 

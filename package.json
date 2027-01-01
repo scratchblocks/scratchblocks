@@ -52,7 +52,8 @@
     "rollup": "^4.71.1",
     "rollup-plugin-license": "^3.8.0",
     "rollup-plugin-serve": "^3.0.2",
-    "scratch-l10n": "^6.2.29"
+    "scratch-l10n": "^6.2.29",
+    "scratch-translate-extension-languages": "^1.0.7"
   },
   "keywords": [
     "scratch"

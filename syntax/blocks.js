@@ -186,7 +186,9 @@ function loadLanguage(code, language) {
   language.nativeDropdowns = {}
   Object.keys(language.dropdowns).forEach(name => {
     const nativeName = language.dropdowns[name]
-    language.nativeDropdowns[nativeName] = name
+    if (typeof nativeName === "string") {
+      language.nativeDropdowns[nativeName] = name
+    }
   })
 
   language.code = code

@@ -2,6 +2,7 @@ import { readFile, writeFile } from "fs/promises"
 import path from "path"
 
 import scratchCommands from "../syntax/commands.js"
+import { dropdownsFor } from "./dropdowns.js"
 import extraAliases from "./extra_aliases.js"
 
 import scratch_l10n from "scratch-l10n"
@@ -168,7 +169,7 @@ const buildLocale = (code, rawLocale) => {
 
   const locale = {
     commands: {},
-    dropdowns: {},
+    dropdowns: dropdownsFor(code),
     ignorelt: [],
     faceParts: listFor(faceParts),
     soundEffects: listFor(soundEffects),
