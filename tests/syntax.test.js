@@ -3,6 +3,7 @@ import { parse, loadLanguages, allLanguages } from "../syntax"
 import de from "../locales/de.json" with { type: "json" }
 import ja from "../locales/ja.json" with { type: "json" }
 import ko from "../locales/ko.json" with { type: "json" }
+import pt from "../locales/pt.json" with { type: "json" }
 import pt_br from "../locales/pt-br.json" with { type: "json" }
 import qu from "../locales/qu.json" with { type: "json" }
 import rap from "../locales/rap.json" with { type: "json" }
@@ -13,6 +14,7 @@ loadLanguages({
   de,
   ja,
   ko,
+  pt,
   pt_br,
   qu,
   rap,
@@ -742,6 +744,53 @@ describe("disambiguation", () => {
       {
         shape: "boolean",
         id: "SENSING_TOUCHINGOBJECT",
+      },
+    ],
+    [
+      {
+        pt: "(1) de [test v]",
+      },
+      {
+        shape: "reporter",
+        id: "DATA_ITEMOFLIST",
+      },
+    ],
+    [
+      {
+        pt: "[a v] de (test v)",
+      },
+      {
+        shape: "reporter",
+        id: "SENSING_OF",
+      },
+    ],
+    [
+      {
+        pt: "[a v] de (variable)",
+      },
+      {
+        shape: "reporter",
+        id: "SENSING_OF",
+        testName: "SENSING_OF (with variable input)",
+      },
+    ],
+    [
+      {
+        pt: "[o seno v] de (0)",
+      },
+      {
+        shape: "reporter",
+        id: "OPERATORS_MATHOP",
+      },
+    ],
+    [
+      {
+        pt: "[o seno v] de (variable)",
+      },
+      {
+        shape: "reporter",
+        id: "OPERATORS_MATHOP",
+        testName: "OPERATORS_MATHOP (with variable input)",
       },
     ],
   ])

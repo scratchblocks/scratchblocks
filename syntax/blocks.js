@@ -299,15 +299,33 @@ function disambig(id1, id2, test) {
   })
 }
 
-disambig("OPERATORS_MATHOP", "SENSING_OF", (children, lang) => {
-  // Operators if math function, otherwise sensing "attribute of" block
-  const first = children[0]
-  if (!first.isInput) {
-    return
-  }
-  const name = first.value
-  return lang.math.includes(name)
-})
+function disambig3(id1, id2, id3, test, test2) {
+  registerCheck(id1, (_, children, lang) => {
+    return test(children, lang)
+  })
+  registerCheck(id2, (_, children, lang) => {
+    return !test(children, lang) && test2(children, lang)
+  })
+  registerCheck(id3, (_, children, lang) => {
+    return !test2(children, lang)
+  })
+}
+
+disambig3(
+  "OPERATORS_MATHOP",
+  "SENSING_OF",
+  "DATA_ITEMOFLIST",
+  (children, lang) => {
+    // Operators if math function, otherwise sensing "attribute of" block
+    const first = children[0]
+    if (!first.isInput) {
+      return
+    }
+    const name = first.value
+    return lang.math.includes(name)
+  },
+  (children, _lang) => children[0].shape === "dropdown",
+)
 
 disambig("SOUND_CHANGEEFFECTBY", "LOOKS_CHANGEEFFECTBY", (children, lang) => {
   // Sound if sound effect, otherwise default to graphic effect
@@ -368,7 +386,7 @@ disambig("pen.setColor", "pen.setHue", (children, _lang) => {
 disambig("faceSensing.goToPart", "MOTION_GOTO", (children, lang) => {
   // Face sensing if face part, otherwise default to motion block
   for (const child of children) {
-    if (child.shape === "dropdown") {
+    if (child.shape === "dropdown" || child.shape === "number-dropdown") {
       const name = child.value
       for (const effect of lang.faceParts) {
         if (minifyHash(effect) === minifyHash(name)) {
@@ -382,7 +400,7 @@ disambig("faceSensing.goToPart", "MOTION_GOTO", (children, lang) => {
 
 disambig("microbit.whenGesture", "gdxfor.whenGesture", (children, lang) => {
   for (const child of children) {
-    if (child.shape === "dropdown") {
+    if (child.shape === "dropdown" || child.shape === "number-dropdown") {
       const name = child.value
       // Yes, "when shaken" gdxfor block exists. But microbit is more common.
       for (const effect of lang.microbitWhen) {
@@ -397,7 +415,7 @@ disambig("microbit.whenGesture", "gdxfor.whenGesture", (children, lang) => {
 
 const ev3MicrobitButtonPressedDisambig = (children, _lang) => {
   for (const child of children) {
-    if (child.shape === "dropdown") {
+    if (child.shape === "dropdown" || child.shape === "number-dropdown") {
       // EV3 "button pressed" block uses numeric identifier
       // and does not support "any".
       switch (minifyHash(child.value)) {
@@ -429,7 +447,7 @@ disambig(
 // Note: this does not resolve the unfortunate conflict in the Khmer locale between WeDo2 and EV3.
 const boostWedo2MotorDisambig = (children, _lang) => {
   for (const child of children) {
-    if (child.shape === "dropdown") {
+    if (child.shape === "dropdown" || child.shape === "number-dropdown") {
       switch (
         minifyHash(child.value) // Note: lowercases input
       ) {
@@ -470,6 +488,11 @@ disambig("music.changeTempo", "LOOKS_SWITCHCOSTUMETO", (children, _lang) =>
 // Slovak (sk)
 disambig("SENSING_TOUCHINGCOLOR", "SENSING_TOUCHINGOBJECT", (children, _lang) =>
   children.some(child => child.shape === "color"),
+)
+
+// Lithuanian (lt)
+disambig("DATA_SETVARIABLETO", "OPERATORS_EQUALS", (children, _lang) =>
+  children.some(child => child.shape === "dropdown"),
 )
 
 specialCase("CONTROL_STOP", (_, children, lang) => {
