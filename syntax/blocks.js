@@ -395,9 +395,7 @@ disambig("microbit.whenGesture", "gdxfor.whenGesture", (children, lang) => {
   return false
 })
 
-// This block does not need disambiguation in English;
-// however, many other languages do require that.
-disambig("ev3.buttonPressed", "microbit.isButtonPressed", (children, _lang) => {
+const ev3MicrobitButtonPressedDisambig = (children, _lang) => {
   for (const child of children) {
     if (child.shape === "dropdown") {
       // EV3 "button pressed" block uses numeric identifier
@@ -413,7 +411,66 @@ disambig("ev3.buttonPressed", "microbit.isButtonPressed", (children, _lang) => {
     }
   }
   return false
-})
+}
+
+// These blocks do not need disambiguation in English;
+// however, many other languages do require that.
+disambig(
+  "ev3.whenButtonPressed",
+  "microbit.whenButtonPressed",
+  ev3MicrobitButtonPressedDisambig,
+)
+disambig(
+  "ev3.buttonPressed",
+  "microbit.isButtonPressed",
+  ev3MicrobitButtonPressedDisambig,
+)
+
+// Note: this does not resolve the unfortunate conflict in the Khmer locale between WeDo2 and EV3.
+const boostWedo2MotorDisambig = (children, _lang) => {
+  for (const child of children) {
+    if (child.shape === "dropdown") {
+      switch (
+        minifyHash(child.value) // Note: lowercases input
+      ) {
+        case "a":
+        case "b":
+        case "c":
+        case "d":
+        case "ab":
+        case "abcd":
+          return true
+        default:
+      }
+    }
+  }
+  return false
+}
+
+disambig("boost.motorOn", "wedo2.motorOn", boostWedo2MotorDisambig)
+disambig("boost.motorOnFor", "wedo2.motorOnFor", boostWedo2MotorDisambig)
+disambig("boost.motorOff", "wedo2.motorOff", boostWedo2MotorDisambig)
+disambig(
+  "boost.setMotorDirection",
+  "wedo2.setMotorDirection",
+  boostWedo2MotorDisambig,
+)
+disambig(
+  "boost.setMotorPower",
+  "wedo2.startMotorPower",
+  boostWedo2MotorDisambig,
+)
+
+// Locale-specific disambiguations - not needed outside those locales
+// Quechua (qu): default to switch costume
+disambig("music.changeTempo", "LOOKS_SWITCHCOSTUMETO", (children, _lang) =>
+  children.some(child => child.shape === "number"),
+)
+
+// Slovak (sk)
+disambig("SENSING_TOUCHINGCOLOR", "SENSING_TOUCHINGOBJECT", (children, _lang) =>
+  children.some(child => child.shape === "color"),
+)
 
 specialCase("CONTROL_STOP", (_, children, lang) => {
   // Cap block unless argument is "other scripts in sprite"
