@@ -3,16 +3,22 @@ import { parse, loadLanguages, allLanguages } from "../syntax"
 import de from "../locales/de.json" with { type: "json" }
 import ja from "../locales/ja.json" with { type: "json" }
 import ko from "../locales/ko.json" with { type: "json" }
+import pt from "../locales/pt.json" with { type: "json" }
 import pt_br from "../locales/pt-br.json" with { type: "json" }
+import qu from "../locales/qu.json" with { type: "json" }
 import rap from "../locales/rap.json" with { type: "json" }
+import sk from "../locales/sk.json" with { type: "json" }
 import uz from "../locales/uz.json" with { type: "json" }
 
 loadLanguages({
   de,
   ja,
   ko,
+  pt,
   pt_br,
+  qu,
   rap,
+  sk,
   uz,
 })
 const optionsFor = code => ({
@@ -609,6 +615,26 @@ describe("disambiguation", () => {
     ],
     [
       {
+        en: "when button [1 v] pressed",
+        ja: "ボタン [1 v] が押されたとき",
+      },
+      {
+        shape: "hat",
+        id: "ev3.whenButtonPressed",
+      },
+    ],
+    [
+      {
+        en: "when [A v] button pressed",
+        ja: "ボタン [A v] が押されたとき",
+      },
+      {
+        shape: "hat",
+        id: "microbit.whenButtonPressed",
+      },
+    ],
+    [
+      {
         en: "button [1 v] pressed?",
         de: "Knopf [1 v] gedrückt?",
         ja: "ボタン [1 v]が押された",
@@ -664,26 +690,122 @@ describe("disambiguation", () => {
         testName: "MOTION_GOTO (sprite)",
       },
     ],
+    [
+      {
+        en: "turn motor [A v] for (1) seconds",
+        pt_br: "ligue o motor [A v] por (1) segundos",
+      },
+      {
+        shape: "stack",
+        id: "boost.motorOnFor",
+      },
+    ],
+    [
+      {
+        en: "turn [motor A v] on for (1) seconds",
+        pt_br: "ligue o motor [motor A v] por (1) segundos",
+      },
+      {
+        shape: "stack",
+        id: "wedo2.motorOnFor",
+      },
+    ],
+    [
+      {
+        qu: "tikray pachata (20)",
+      },
+      {
+        shape: "stack",
+        id: "music.changeTempo",
+      },
+    ],
+    [
+      {
+        qu: "tikray pachata (costume A v)",
+      },
+      {
+        shape: "stack",
+        id: "LOOKS_SWITCHCOSTUMETO",
+      },
+    ],
+    [
+      {
+        sk: "dotýkaš sa [#fff]?",
+      },
+      {
+        shape: "boolean",
+        id: "SENSING_TOUCHINGCOLOR",
+      },
+    ],
+    [
+      {
+        sk: "dotýkaš sa [test v]?",
+      },
+      {
+        shape: "boolean",
+        id: "SENSING_TOUCHINGOBJECT",
+      },
+    ],
+    [
+      {
+        pt: "(1) de [test v]",
+      },
+      {
+        shape: "reporter",
+        id: "DATA_ITEMOFLIST",
+      },
+    ],
+    [
+      {
+        pt: "[a v] de (test v)",
+      },
+      {
+        shape: "reporter",
+        id: "SENSING_OF",
+      },
+    ],
+    [
+      {
+        pt: "[a v] de (variable)",
+      },
+      {
+        shape: "reporter",
+        id: "SENSING_OF",
+        testName: "SENSING_OF (with variable input)",
+      },
+    ],
+    [
+      {
+        pt: "[o seno v] de (0)",
+      },
+      {
+        shape: "reporter",
+        id: "OPERATORS_MATHOP",
+      },
+    ],
+    [
+      {
+        pt: "[o seno v] de (variable)",
+      },
+      {
+        shape: "reporter",
+        id: "OPERATORS_MATHOP",
+        testName: "OPERATORS_MATHOP (with variable input)",
+      },
+    ],
   ])
 
   simpleRemapping.forEach((result, messages) => {
     const id = result.testName ? result.testName : result.id
     delete result.testName
-    test(id, () => {
-      expect(parseBlock(messages.en).info).toMatchObject(result)
-    })
-    if (messages.de) {
-      test(id + ": de", () => {
-        expect(parseBlock(messages.de, optionsFor("de")).info).toMatchObject(
-          result,
-        )
-      })
-    }
-    if (messages.ja) {
-      test(id + ": ja", () => {
-        expect(parseBlock(messages.ja, optionsFor("ja")).info).toMatchObject(
-          result,
-        )
+    for (const locale of Object.keys(messages)) {
+      test(`${id}: ${locale}`, () => {
+        expect(
+          parseBlock(
+            messages[locale],
+            locale === "en" ? undefined : optionsFor(locale),
+          ).info,
+        ).toMatchObject(result)
       })
     }
   })

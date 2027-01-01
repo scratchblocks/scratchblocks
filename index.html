@@ -212,7 +212,7 @@ function objUpdated() {
   */
 
   var doc = window.doc = scratchblocks.parse(obj.script, {
-    languages: obj.lang ? ['en', obj.lang] : ['en'],
+    languages: obj.lang ? [obj.lang, 'en'] : ['en'],
   });
 
   // doc.translate(scratchblocks.allLanguages['de']);

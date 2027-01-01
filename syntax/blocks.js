@@ -299,15 +299,33 @@ function disambig(id1, id2, test) {
   })
 }
 
-disambig("OPERATORS_MATHOP", "SENSING_OF", (children, lang) => {
-  // Operators if math function, otherwise sensing "attribute of" block
-  const first = children[0]
-  if (!first.isInput) {
-    return
-  }
-  const name = first.value
-  return lang.math.includes(name)
-})
+function disambig3(id1, id2, id3, test, test2) {
+  registerCheck(id1, (_, children, lang) => {
+    return test(children, lang)
+  })
+  registerCheck(id2, (_, children, lang) => {
+    return !test(children, lang) && test2(children, lang)
+  })
+  registerCheck(id3, (_, children, lang) => {
+    return !test2(children, lang)
+  })
+}
+
+disambig3(
+  "OPERATORS_MATHOP",
+  "SENSING_OF",
+  "DATA_ITEMOFLIST",
+  (children, lang) => {
+    // Operators if math function, otherwise sensing "attribute of" block
+    const first = children[0]
+    if (!first.isInput) {
+      return
+    }
+    const name = first.value
+    return lang.math.includes(name)
+  },
+  (children, _lang) => children[0].shape === "dropdown",
+)
 
 disambig("SOUND_CHANGEEFFECTBY", "LOOKS_CHANGEEFFECTBY", (children, lang) => {
   // Sound if sound effect, otherwise default to graphic effect
@@ -368,7 +386,7 @@ disambig("pen.setColor", "pen.setHue", (children, _lang) => {
 disambig("faceSensing.goToPart", "MOTION_GOTO", (children, lang) => {
   // Face sensing if face part, otherwise default to motion block
   for (const child of children) {
-    if (child.shape === "dropdown") {
+    if (child.shape === "dropdown" || child.shape === "number-dropdown") {
       const name = child.value
       for (const effect of lang.faceParts) {
         if (minifyHash(effect) === minifyHash(name)) {
@@ -382,7 +400,7 @@ disambig("faceSensing.goToPart", "MOTION_GOTO", (children, lang) => {
 
 disambig("microbit.whenGesture", "gdxfor.whenGesture", (children, lang) => {
   for (const child of children) {
-    if (child.shape === "dropdown") {
+    if (child.shape === "dropdown" || child.shape === "number-dropdown") {
       const name = child.value
       // Yes, "when shaken" gdxfor block exists. But microbit is more common.
       for (const effect of lang.microbitWhen) {
@@ -395,11 +413,9 @@ disambig("microbit.whenGesture", "gdxfor.whenGesture", (children, lang) => {
   return false
 })
 
-// This block does not need disambiguation in English;
-// however, many other languages do require that.
-disambig("ev3.buttonPressed", "microbit.isButtonPressed", (children, _lang) => {
+const ev3MicrobitButtonPressedDisambig = (children, _lang) => {
   for (const child of children) {
-    if (child.shape === "dropdown") {
+    if (child.shape === "dropdown" || child.shape === "number-dropdown") {
       // EV3 "button pressed" block uses numeric identifier
       // and does not support "any".
       switch (minifyHash(child.value)) {
@@ -413,7 +429,71 @@ disambig("ev3.buttonPressed", "microbit.isButtonPressed", (children, _lang) => {
     }
   }
   return false
-})
+}
+
+// These blocks do not need disambiguation in English;
+// however, many other languages do require that.
+disambig(
+  "ev3.whenButtonPressed",
+  "microbit.whenButtonPressed",
+  ev3MicrobitButtonPressedDisambig,
+)
+disambig(
+  "ev3.buttonPressed",
+  "microbit.isButtonPressed",
+  ev3MicrobitButtonPressedDisambig,
+)
+
+// Note: this does not resolve the unfortunate conflict in the Khmer locale between WeDo2 and EV3.
+const boostWedo2MotorDisambig = (children, _lang) => {
+  for (const child of children) {
+    if (child.shape === "dropdown" || child.shape === "number-dropdown") {
+      switch (
+        minifyHash(child.value) // Note: lowercases input
+      ) {
+        case "a":
+        case "b":
+        case "c":
+        case "d":
+        case "ab":
+        case "abcd":
+          return true
+        default:
+      }
+    }
+  }
+  return false
+}
+
+disambig("boost.motorOn", "wedo2.motorOn", boostWedo2MotorDisambig)
+disambig("boost.motorOnFor", "wedo2.motorOnFor", boostWedo2MotorDisambig)
+disambig("boost.motorOff", "wedo2.motorOff", boostWedo2MotorDisambig)
+disambig(
+  "boost.setMotorDirection",
+  "wedo2.setMotorDirection",
+  boostWedo2MotorDisambig,
+)
+disambig(
+  "boost.setMotorPower",
+  "wedo2.startMotorPower",
+  boostWedo2MotorDisambig,
+)
+
+// Locale-specific disambiguations - not needed outside those locales
+// Quechua (qu): default to switch costume
+disambig("music.changeTempo", "LOOKS_SWITCHCOSTUMETO", (children, _lang) =>
+  children.some(child => child.shape === "number"),
+)
+
+// Slovak (sk)
+disambig("SENSING_TOUCHINGCOLOR", "SENSING_TOUCHINGOBJECT", (children, _lang) =>
+  children.some(child => child.shape === "color"),
+)
+
+// Lithuanian (lt)
+disambig("DATA_SETVARIABLETO", "OPERATORS_EQUALS", (children, _lang) =>
+  children.some(child => child.shape === "dropdown"),
+)
 
 specialCase("CONTROL_STOP", (_, children, lang) => {
   // Cap block unless argument is "other scripts in sprite"
